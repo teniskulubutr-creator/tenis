@@ -1,0 +1,2162 @@
+<!DOCTYPE html>
+<html lang="tr" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AceQuant AI — Tenis Tahmin & Değer Analiz Botu</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            court: {
+              dark: '#080c14',
+              panel: '#0f1623',
+              card: '#141d2e',
+              border: '#1f2d45',
+              accent: '#22c55e',
+              accentSoft: '#16a34a',
+              clay: '#f59e0b',
+              hard: '#38bdf8',
+              grass: '#4ade80'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background: radial-gradient(circle at 15% 0%, rgba(34, 197, 94, 0.08), transparent 40%),
+                  radial-gradient(circle at 85% 5%, rgba(56, 189, 248, 0.07), transparent 38%),
+                  #080c14;
+      color: #e2e8f0;
+      font-family: 'Inter', system-ui, sans-serif;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .glass-card {
+      background: rgba(20, 29, 46, 0.88);
+      border: 1px solid rgba(31, 45, 69, 0.95);
+      backdrop-filter: blur(8px);
+    }
+    input[type="range"] {
+      accent-color: #22c55e;
+    }
+    .scrollbar-thin::-webkit-scrollbar { height: 6px; width: 6px; }
+    .scrollbar-thin::-webkit-scrollbar-track { background: #0f1623; }
+    .scrollbar-thin::-webkit-scrollbar-thumb { background: #2d3f5e; border-radius: 999px; }
+    .tab-btn.active {
+      background: rgba(34, 197, 94, 0.14);
+      color: #4ade80;
+      border-color: rgba(34, 197, 94, 0.45);
+    }
+    .pill-surface.active-hard { background: rgba(56, 189, 248, 0.18); color: #7dd3fc; border-color: rgba(56, 189, 248, 0.55); }
+    .pill-surface.active-clay { background: rgba(245, 158, 11, 0.18); color: #fcd34d; border-color: rgba(245, 158, 11, 0.55); }
+    .pill-surface.active-grass { background: rgba(34, 197, 94, 0.18); color: #86efac; border-color: rgba(34, 197, 94, 0.55); }
+    .pulse-dot { animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden transform transition-all duration-300">
+    <div id="toast-inner" class="flex items-center gap-2.5 rounded-xl border border-emerald-500/40 bg-slate-900/95 px-4 py-3 text-sm font-medium text-emerald-300 shadow-2xl shadow-emerald-950/50">
+      <span id="toast-text">Kaydedildi</span>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <header class="sticky top-0 z-40 border-b border-court-border bg-court-dark/90 backdrop-blur-md">
+    <div class="mx-auto max-w-7xl px-4 py-3 sm:px-6">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-400 to-lime-500 text-slate-950 shadow-lg shadow-emerald-500/20">
+            <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10"></circle>
+              <path d="M2 12c4.5 0 6.5-3 6.5-10"></path>
+              <path d="M22 12c-4.5 0-6.5 3-6.5 10"></path>
+            </svg>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h1 class="text-base font-extrabold tracking-tight text-white sm:text-lg">AceQuant AI</h1>
+              <span class="rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-300">Markov + Elo</span>
+            </div>
+            <p class="text-[11px] text-slate-400">Veri: Tennis Abstract (14 Ara 2026) • Yüzey Elo • Kelly &amp; EV</p>
+          </div>
+        </div>
+
+        <nav class="flex flex-wrap items-center gap-1.5" aria-label="Ana sekmeler">
+          <button type="button" data-tab="predictor" class="tab-btn active rounded-lg border border-transparent px-3 py-1.5 text-xs font-semibold text-slate-300 transition hover:bg-slate-800 sm:text-sm">Maç Analizi</button>
+          <button type="button" data-tab="live" class="tab-btn rounded-lg border border-transparent px-3 py-1.5 text-xs font-semibold text-slate-300 transition hover:bg-slate-800 sm:text-sm">
+            <span class="mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-red-400 pulse-dot"></span>Canlı Markov
+          </button>
+          <button type="button" data-tab="players" class="tab-btn rounded-lg border border-transparent px-3 py-1.5 text-xs font-semibold text-slate-300 transition hover:bg-slate-800 sm:text-sm">Elo Radarı</button>
+          <button type="button" data-tab="oddsapi" class="tab-btn rounded-lg border border-transparent px-3 py-1.5 text-xs font-semibold text-slate-300 transition hover:bg-slate-800 sm:text-sm">
+            <span class="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-emerald-400"></span>Odds API
+          </button>
+          <button type="button" data-tab="tracker" class="tab-btn rounded-lg border border-transparent px-3 py-1.5 text-xs font-semibold text-slate-300 transition hover:bg-slate-800 sm:text-sm">
+            Tahmin Defteri <span id="tracker-count-badge" class="ml-1 rounded-full bg-slate-800 px-1.5 py-0.5 text-[10px] text-emerald-300">0</span>
+          </button>
+        </nav>
+      </div>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-7xl px-4 py-5 sm:px-6 sm:py-6">
+    <!-- ==================== TAB 1: PREDICTOR ==================== -->
+    <section id="tab-predictor" class="space-y-5">
+      <!-- Top Config Bar -->
+      <div class="glass-card rounded-2xl p-4 sm:p-5">
+        <div class="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-end">
+          <!-- Tour & Format & Surface -->
+          <div class="flex flex-wrap gap-3 lg:col-span-12">
+            <div>
+              <label class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-slate-400">Tur</label>
+              <div class="inline-flex rounded-lg border border-court-border bg-court-dark p-0.5">
+                <button type="button" data-tour="ATP" class="tour-btn rounded-md bg-emerald-500/20 px-3 py-1.5 text-xs font-bold text-emerald-300 transition">ATP</button>
+                <button type="button" data-tour="WTA" class="tour-btn rounded-md px-3 py-1.5 text-xs font-bold text-slate-400 transition hover:text-white">WTA</button>
+              </div>
+            </div>
+            <div>
+              <label class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-slate-400">Format</label>
+              <div class="inline-flex rounded-lg border border-court-border bg-court-dark p-0.5">
+                <button type="button" data-format="3" class="format-btn rounded-md bg-emerald-500/20 px-3 py-1.5 text-xs font-bold text-emerald-300 transition">3 Set (Bo3)</button>
+                <button type="button" data-format="5" class="format-btn rounded-md px-3 py-1.5 text-xs font-bold text-slate-400 transition hover:text-white">5 Set (Bo5)</button>
+              </div>
+            </div>
+            <div>
+              <label class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-slate-400">Zemin (Yüzey)</label>
+              <div class="inline-flex gap-1">
+                <button type="button" data-surface="hard" class="pill-surface active-hard rounded-lg border border-court-border bg-court-dark px-3 py-1.5 text-xs font-bold transition">Sert (Hard)</button>
+                <button type="button" data-surface="clay" class="pill-surface rounded-lg border border-court-border bg-court-dark px-3 py-1.5 text-xs font-bold text-slate-400 transition">Toprak (Clay)</button>
+                <button type="button" data-surface="grass" class="pill-surface rounded-lg border border-court-border bg-court-dark px-3 py-1.5 text-xs font-bold text-slate-400 transition">Çim (Grass)</button>
+              </div>
+            </div>
+            <div class="ml-auto flex items-end gap-2">
+              <button type="button" id="btn-swap-players" class="rounded-lg border border-court-border bg-court-panel px-3 py-1.5 text-xs font-semibold text-slate-300 transition hover:border-emerald-500/50 hover:text-white">⇄ Yer Değiştir</button>
+              <button type="button" id="btn-preset-match" class="rounded-lg border border-sky-500/40 bg-sky-500/10 px-3 py-1.5 text-xs font-semibold text-sky-300 transition hover:bg-sky-500/20">Günün Derbisi</button>
+            </div>
+          </div>
+
+          <!-- Player 1 Selector -->
+          <div class="lg:col-span-5">
+            <label for="select-p1" class="mb-1.5 flex items-center justify-between text-xs font-semibold text-sky-300">
+              <span>Oyuncu 1 (O1)</span>
+              <span id="p1-meta-badge" class="tabular-nums text-[11px] text-slate-400">Elo: -</span>
+            </label>
+            <select id="select-p1" class="w-full rounded-xl border border-sky-500/35 bg-court-dark px-3.5 py-2.5 text-sm font-semibold text-white outline-none transition focus:border-sky-400 focus:ring-2 focus:ring-sky-500/20"></select>
+          </div>
+
+          <!-- VS Divider -->
+          <div class="flex items-center justify-center lg:col-span-2">
+            <div class="flex h-10 w-10 items-center justify-center rounded-full border border-court-border bg-court-panel text-xs font-extrabold tracking-widest text-slate-400">VS</div>
+          </div>
+
+          <!-- Player 2 Selector -->
+          <div class="lg:col-span-5">
+            <label for="select-p2" class="mb-1.5 flex items-center justify-between text-xs font-semibold text-amber-300">
+              <span>Oyuncu 2 (O2)</span>
+              <span id="p2-meta-badge" class="tabular-nums text-[11px] text-slate-400">Elo: -</span>
+            </label>
+            <select id="select-p2" class="w-full rounded-xl border border-amber-500/35 bg-court-dark px-3.5 py-2.5 text-sm font-semibold text-white outline-none transition focus:border-amber-400 focus:ring-2 focus:ring-amber-500/20"></select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Main Prediction Hero Cards -->
+      <div class="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <!-- Probability Headline Card -->
+        <div class="glass-card rounded-2xl p-5 lg:col-span-7">
+          <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold text-white">Hibrit Model Kazanma Olasılığı</h2>
+              <p class="text-[11px] text-slate-400">Yüzey Ağırlıklı Elo + Asimetrik Markov Zinciri + Bağlamsal Düzeltme</p>
+            </div>
+            <span id="confidence-badge" class="rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-bold text-emerald-300">Güven: -</span>
+          </div>
+
+          <div class="mb-4 grid grid-cols-2 gap-3">
+            <div class="rounded-xl border border-sky-500/30 bg-sky-500/5 p-3.5">
+              <div class="truncate text-xs font-semibold text-sky-300" id="hero-p1-name">Oyuncu 1</div>
+              <div class="mt-1 flex items-baseline gap-2">
+                <span class="tabular-nums text-3xl font-extrabold text-white" id="hero-p1-prob">-%</span>
+                <span class="tabular-nums text-xs font-medium text-slate-400">Adil: <strong class="text-sky-200" id="hero-p1-fair">-</strong></span>
+              </div>
+              <div class="mt-2 flex items-center justify-between text-[11px] text-slate-400">
+                <span>Elo: <strong class="tabular-nums text-slate-200" id="hero-p1-elo">-</strong></span>
+                <span>Markov: <strong class="tabular-nums text-slate-200" id="hero-p1-markov">-</strong></span>
+              </div>
+            </div>
+            <div class="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3.5">
+              <div class="truncate text-xs font-semibold text-amber-300" id="hero-p2-name">Oyuncu 2</div>
+              <div class="mt-1 flex items-baseline gap-2">
+                <span class="tabular-nums text-3xl font-extrabold text-white" id="hero-p2-prob">-%</span>
+                <span class="tabular-nums text-xs font-medium text-slate-400">Adil: <strong class="text-amber-200" id="hero-p2-fair">-</strong></span>
+              </div>
+              <div class="mt-2 flex items-center justify-between text-[11px] text-slate-400">
+                <span>Elo: <strong class="tabular-nums text-slate-200" id="hero-p2-elo">-</strong></span>
+                <span>Markov: <strong class="tabular-nums text-slate-200" id="hero-p2-markov">-</strong></span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Split Probability Bar -->
+          <div class="mb-4">
+            <div class="h-3.5 w-full overflow-hidden rounded-full bg-court-dark p-0.5">
+              <div class="flex h-full w-full overflow-hidden rounded-full">
+                <div id="bar-p1" class="h-full bg-gradient-to-r from-sky-500 to-cyan-400 transition-all duration-300" style="width: 50%"></div>
+                <div id="bar-p2" class="h-full bg-gradient-to-r from-amber-400 to-orange-500 transition-all duration-300" style="width: 50%"></div>
+              </div>
+            </div>
+            <div class="mt-1.5 flex justify-between text-[11px] text-slate-400 tabular-nums">
+              <span id="bar-p1-hold">Servis Tutma O1: -%</span>
+              <span id="bar-diff-elo">Yüzey Elo Farkı: -</span>
+              <span id="bar-p2-hold">Servis Tutma O2: -%</span>
+            </div>
+          </div>
+
+          <!-- Derived Quick Markets -->
+          <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+            <div class="rounded-xl border border-court-border bg-court-panel/80 p-2.5 text-center">
+              <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">1. Set (O1 / O2)</div>
+              <div id="market-set1" class="mt-1 tabular-nums text-xs font-bold text-white">- / -</div>
+            </div>
+            <div class="rounded-xl border border-court-border bg-court-panel/80 p-2.5 text-center">
+              <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Sette Tiebreak</div>
+              <div id="market-tb" class="mt-1 tabular-nums text-xs font-bold text-emerald-300">-%</div>
+            </div>
+            <div class="rounded-xl border border-court-border bg-court-panel/80 p-2.5 text-center">
+              <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Ort. Toplam Oyun</div>
+              <div id="market-avg-games" class="mt-1 tabular-nums text-xs font-bold text-sky-300">-</div>
+            </div>
+            <div class="rounded-xl border border-court-border bg-court-panel/80 p-2.5 text-center">
+              <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400" id="market-ou-label">Üst 22.5 Oyun</div>
+              <div id="market-ou-val" class="mt-1 tabular-nums text-xs font-bold text-amber-300">-%</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Value Betting & Kelly Criterion Calculator -->
+        <div class="glass-card rounded-2xl p-5 lg:col-span-5">
+          <div class="mb-3 flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold text-white">Değer Bahsi (EV) &amp; Kelly Motoru</h2>
+              <p class="text-[11px] text-slate-400">Büro oranlarını girin, marjsız kenar ve optimal kasa payını görün.</p>
+            </div>
+            <span id="vig-badge" class="rounded-lg border border-court-border bg-court-dark px-2 py-1 tabular-nums text-[10px] font-semibold text-slate-300">Marj: -%</span>
+          </div>
+
+          <div class="mb-3 grid grid-cols-3 gap-2.5">
+            <div>
+              <label for="odds-p1" class="mb-1 block text-[11px] font-semibold text-sky-300">O1 Oran</label>
+              <input id="odds-p1" type="number" step="0.01" min="1.01" max="50" value="1.62" class="w-full rounded-lg border border-court-border bg-court-dark px-2.5 py-2 tabular-nums text-sm font-bold text-white outline-none focus:border-sky-400" />
+            </div>
+            <div>
+              <label for="odds-p2" class="mb-1 block text-[11px] font-semibold text-amber-300">O2 Oran</label>
+              <input id="odds-p2" type="number" step="0.01" min="1.01" max="50" value="2.35" class="w-full rounded-lg border border-court-border bg-court-dark px-2.5 py-2 tabular-nums text-sm font-bold text-white outline-none focus:border-amber-400" />
+            </div>
+            <div>
+              <label for="bankroll" class="mb-1 block text-[11px] font-semibold text-emerald-300">Kasa (₺)</label>
+              <input id="bankroll" type="number" step="100" min="100" max="10000000" value="10000" class="w-full rounded-lg border border-court-border bg-court-dark px-2.5 py-2 tabular-nums text-sm font-bold text-white outline-none focus:border-emerald-400" />
+            </div>
+          </div>
+
+          <!-- Value Signal Cards -->
+          <div class="space-y-2.5">
+            <div id="ev-card-p1" class="rounded-xl border border-court-border bg-court-panel p-3 transition">
+              <div class="flex items-center justify-between gap-2">
+                <span class="truncate text-xs font-bold text-sky-300" id="ev-p1-name">O1</span>
+                <span id="ev-p1-signal" class="rounded-md px-2 py-0.5 text-[10px] font-bold uppercase">-</span>
+              </div>
+              <div class="mt-2 grid grid-cols-3 gap-2 tabular-nums text-xs">
+                <div><span class="block text-[10px] text-slate-400">Edge / EV</span><strong id="ev-p1-val">-</strong></div>
+                <div><span class="block text-[10px] text-slate-400">Çeyrek Kelly</span><strong id="ev-p1-qk">-</strong></div>
+                <div><span class="block text-[10px] text-slate-400">Önerilen</span><strong id="ev-p1-stake" class="text-white">-</strong></div>
+              </div>
+            </div>
+
+            <div id="ev-card-p2" class="rounded-xl border border-court-border bg-court-panel p-3 transition">
+              <div class="flex items-center justify-between gap-2">
+                <span class="truncate text-xs font-bold text-amber-300" id="ev-p2-name">O2</span>
+                <span id="ev-p2-signal" class="rounded-md px-2 py-0.5 text-[10px] font-bold uppercase">-</span>
+              </div>
+              <div class="mt-2 grid grid-cols-3 gap-2 tabular-nums text-xs">
+                <div><span class="block text-[10px] text-slate-400">Edge / EV</span><strong id="ev-p2-val">-</strong></div>
+                <div><span class="block text-[10px] text-slate-400">Çeyrek Kelly</span><strong id="ev-p2-qk">-</strong></div>
+                <div><span class="block text-[10px] text-slate-400">Önerilen</span><strong id="ev-p2-stake" class="text-white">-</strong></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-3 flex gap-2">
+            <button type="button" id="btn-save-p1" class="flex-1 rounded-xl border border-sky-500/40 bg-sky-500/15 px-3 py-2 text-xs font-bold text-sky-200 transition hover:bg-sky-500/25">+ O1 Tahminini Kaydet</button>
+            <button type="button" id="btn-save-p2" class="flex-1 rounded-xl border border-amber-500/40 bg-amber-500/15 px-3 py-2 text-xs font-bold text-amber-200 transition hover:bg-amber-500/25">+ O2 Tahminini Kaydet</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Model Calibration Controls -->
+      <div class="glass-card rounded-2xl p-4 sm:p-5">
+        <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-bold text-white">Uzman Parametre &amp; Bağlamsal Kalibrasyon</h2>
+            <p class="text-[11px] text-slate-400">Servis puanı kazanma oranları (SPW%) başlangıçta Elo farkından türetilir; gerçek servis/karşılama verinizle ince ayar yapabilirsiniz.</p>
+          </div>
+          <button type="button" id="btn-reset-params" class="rounded-lg border border-court-border bg-court-dark px-3 py-1.5 text-[11px] font-semibold text-slate-300 transition hover:border-emerald-500/50 hover:text-white">Varsayılana Sıfırla</button>
+        </div>
+
+        <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+          <div class="rounded-xl border border-court-border bg-court-panel/60 p-3">
+            <div class="mb-1 flex justify-between text-xs"><span class="font-semibold text-sky-300">O1 Servis Puanı (SPW%)</span><strong id="lbl-spw1" class="tabular-nums text-white">65.0%</strong></div>
+            <input id="rng-spw1" type="range" min="48" max="76" step="0.2" value="65" class="w-full" />
+            <div class="mt-2 mb-1 flex justify-between text-xs"><span class="font-semibold text-amber-300">O2 Servis Puanı (SPW%)</span><strong id="lbl-spw2" class="tabular-nums text-white">63.0%</strong></div>
+            <input id="rng-spw2" type="range" min="48" max="76" step="0.2" value="63" class="w-full" />
+          </div>
+
+          <div class="rounded-xl border border-court-border bg-court-panel/60 p-3">
+            <div class="mb-1 flex justify-between text-xs"><span class="font-semibold text-slate-300">Elo / Markov Ağırlığı</span><strong id="lbl-blend" class="tabular-nums text-emerald-300">55% / 45%</strong></div>
+            <input id="rng-blend" type="range" min="0" max="100" step="5" value="55" class="w-full" />
+            <div class="mt-2 mb-1 flex justify-between text-xs"><span class="font-semibold text-slate-300">Kort Hızı (Servis Bonusu)</span><strong id="lbl-speed" class="tabular-nums text-sky-300">0.0%</strong></div>
+            <input id="rng-speed" type="range" min="-4" max="5" step="0.5" value="0" class="w-full" />
+          </div>
+
+          <div class="rounded-xl border border-court-border bg-court-panel/60 p-3">
+            <div class="mb-1 flex justify-between text-xs"><span class="font-semibold text-slate-300">O1 Yorgunluk / Dinlenme</span><strong id="lbl-fat1" class="tabular-nums text-white">0 Elo</strong></div>
+            <input id="rng-fat1" type="range" min="-80" max="40" step="5" value="0" class="w-full" />
+            <div class="mt-2 mb-1 flex justify-between text-xs"><span class="font-semibold text-slate-300">O2 Yorgunluk / Dinlenme</span><strong id="lbl-fat2" class="tabular-nums text-white">0 Elo</strong></div>
+            <input id="rng-fat2" type="range" min="-80" max="40" step="5" value="0" class="w-full" />
+          </div>
+
+          <div class="rounded-xl border border-court-border bg-court-panel/60 p-3">
+            <div class="mb-1 flex justify-between text-xs"><span class="font-semibold text-slate-300">H2H / Psikolojik Kenar (O1)</span><strong id="lbl-h2h" class="tabular-nums text-white">0 Elo</strong></div>
+            <input id="rng-h2h" type="range" min="-60" max="60" step="5" value="0" class="w-full" />
+            <div class="mt-2 mb-1 flex justify-between text-xs"><span class="font-semibold text-slate-300">Sezon Formu (yElo Ağırlığı)</span><strong id="lbl-formw" class="tabular-nums text-emerald-300">20%</strong></div>
+            <input id="rng-formw" type="range" min="0" max="50" step="5" value="20" class="w-full" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Charts Grid -->
+      <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <div class="glass-card rounded-2xl p-4">
+          <h3 class="mb-2 text-xs font-bold uppercase tracking-wider text-slate-300">Yüzey &amp; Güç Profili (Radar)</h3>
+          <div class="relative h-64">
+            <canvas id="chart-radar"></canvas>
+          </div>
+        </div>
+        <div class="glass-card rounded-2xl p-4">
+          <h3 class="mb-2 text-xs font-bold uppercase tracking-wider text-slate-300">Kesin Set Skor Olasılıkları</h3>
+          <div class="relative h-64">
+            <canvas id="chart-sets"></canvas>
+          </div>
+        </div>
+        <div class="glass-card rounded-2xl p-4">
+          <div class="mb-2 flex items-center justify-between">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-300">Monte Carlo Toplam Oyun (2.000 Maç)</h3>
+            <button type="button" id="btn-rerun-mc" class="rounded border border-court-border bg-court-dark px-2 py-0.5 text-[10px] font-semibold text-emerald-300 hover:bg-slate-800">Yenile</button>
+          </div>
+          <div class="relative h-64">
+            <canvas id="chart-games"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Total Games Lines Table -->
+      <div class="glass-card rounded-2xl p-4 sm:p-5">
+        <h3 class="mb-3 text-sm font-bold text-white">Türetilmiş Alt / Üst &amp; Oyun Handikapı Pazarları (Monte Carlo)</h3>
+        <div class="overflow-x-auto scrollbar-thin">
+          <table class="w-full min-w-[540px] text-left text-xs">
+            <thead>
+              <tr class="border-b border-court-border text-[11px] uppercase tracking-wider text-slate-400">
+                <th class="pb-2 font-semibold">Barem (Oyun)</th>
+                <th class="pb-2 font-semibold">Üst Olasılığı</th>
+                <th class="pb-2 font-semibold">Adil Üst Oran</th>
+                <th class="pb-2 font-semibold">Alt Olasılığı</th>
+                <th class="pb-2 font-semibold">Adil Alt Oran</th>
+              </tr>
+            </thead>
+            <tbody id="ou-table-body" class="divide-y divide-court-border/60 tabular-nums"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: LIVE MARKOV ==================== -->
+    <section id="tab-live" class="hidden space-y-5">
+      <div class="glass-card rounded-2xl p-5">
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-bold text-white">Canlı Maç (In-Play) Puan-Puan Markov Motoru</h2>
+            <p class="text-xs text-slate-400">Mevcut skordan itibaren her puanın maç kazanma olasılığını tam Markov özyinelemesi ile anlık hesaplar.</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" id="live-undo" class="rounded-lg border border-court-border bg-court-dark px-3 py-1.5 text-xs font-semibold text-slate-300 hover:text-white">↩ Geri Al</button>
+            <button type="button" id="live-reset" class="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-1.5 text-xs font-semibold text-red-300 hover:bg-red-500/20">Sıfırla (0-0)</button>
+          </div>
+        </div>
+
+        <!-- Live Scoreboard -->
+        <div class="mb-5 grid grid-cols-1 gap-4 lg:grid-cols-12">
+          <div class="rounded-2xl border border-court-border bg-court-dark p-4 lg:col-span-7">
+            <div class="mb-2 flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              <span>Skor Tablosu (<span id="live-format-lbl">Bo3</span>)</span>
+              <span id="live-status-badge" class="rounded-full bg-emerald-500/20 px-2 py-0.5 text-emerald-300">DEVAM EDİYOR</span>
+            </div>
+            <div class="grid grid-cols-12 items-center gap-2 border-b border-court-border py-2.5 text-sm">
+              <div class="col-span-6 flex items-center gap-2 font-bold text-sky-300">
+                <span id="live-srv-dot-1" class="h-2.5 w-2.5 rounded-full bg-lime-400" title="Servis atan"></span>
+                <span id="live-p1-name" class="truncate">O1</span>
+              </div>
+              <div class="col-span-2 text-center tabular-nums"><span class="block text-[10px] text-slate-500">SET</span><strong id="live-s1" class="text-lg text-white">0</strong></div>
+              <div class="col-span-2 text-center tabular-nums"><span class="block text-[10px] text-slate-500">OYUN</span><strong id="live-g1" class="text-lg text-white">0</strong></div>
+              <div class="col-span-2 text-center tabular-nums"><span class="block text-[10px] text-slate-500">PUAN</span><strong id="live-pt1" class="text-lg text-emerald-400">0</strong></div>
+            </div>
+            <div class="grid grid-cols-12 items-center gap-2 py-2.5 text-sm">
+              <div class="col-span-6 flex items-center gap-2 font-bold text-amber-300">
+                <span id="live-srv-dot-2" class="h-2.5 w-2.5 rounded-full bg-transparent" title="Servis atan"></span>
+                <span id="live-p2-name" class="truncate">O2</span>
+              </div>
+              <div class="col-span-2 text-center tabular-nums"><strong id="live-s2" class="text-lg text-white">0</strong></div>
+              <div class="col-span-2 text-center tabular-nums"><strong id="live-g2" class="text-lg text-white">0</strong></div>
+              <div class="col-span-2 text-center tabular-nums"><strong id="live-pt2" class="text-lg text-amber-400">0</strong></div>
+            </div>
+
+            <div class="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <button type="button" id="btn-live-pt1" class="rounded-xl bg-gradient-to-r from-sky-600 to-cyan-500 px-4 py-3 text-sm font-extrabold text-slate-950 shadow-lg transition hover:brightness-110 active:scale-[0.98]">+1 Puan Kazandı: O1</button>
+              <button type="button" id="btn-live-pt2" class="rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-4 py-3 text-sm font-extrabold text-slate-950 shadow-lg transition hover:brightness-110 active:scale-[0.98]">+1 Puan Kazandı: O2</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 lg:col-span-5">
+            <div class="flex flex-col justify-between rounded-2xl border border-sky-500/35 bg-sky-500/10 p-4">
+              <span class="text-xs font-semibold text-sky-300">Canlı O1 Kazanma</span>
+              <div id="live-prob-p1" class="tabular-nums text-4xl font-extrabold text-white">-%</div>
+              <div class="text-xs text-slate-300">Canlı Adil Oran: <strong id="live-fair-p1" class="tabular-nums text-sky-200">-</strong></div>
+            </div>
+            <div class="flex flex-col justify-between rounded-2xl border border-amber-500/35 bg-amber-500/10 p-4">
+              <span class="text-xs font-semibold text-amber-300">Canlı O2 Kazanma</span>
+              <div id="live-prob-p2" class="tabular-nums text-4xl font-extrabold text-white">-%</div>
+              <div class="text-xs text-slate-300">Canlı Adil Oran: <strong id="live-fair-p2" class="tabular-nums text-amber-200">-</strong></div>
+            </div>
+            <div class="col-span-2 rounded-xl border border-court-border bg-court-panel p-3 text-xs text-slate-300">
+              <div class="flex items-center justify-between">
+                <span>Aktif Servisçi: <strong id="live-server-lbl" class="text-lime-300">O1</strong></span>
+                <button type="button" id="live-toggle-server" class="rounded border border-court-border bg-court-dark px-2 py-1 text-[11px] font-semibold text-slate-300 hover:text-white">Servisi Değiştir</button>
+              </div>
+              <p id="live-leverage-text" class="mt-1.5 text-[11px] text-slate-400">Bu puanın önemi (Leverage): -</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="rounded-2xl border border-court-border bg-court-panel/50 p-4">
+          <h3 class="mb-2 text-xs font-bold uppercase tracking-wider text-slate-300">Canlı Kazanma Olasılığı Akışı (Puan Bazlı)</h3>
+          <div class="relative h-72">
+            <canvas id="chart-live"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: ELO RADAR ==================== -->
+    <section id="tab-players" class="hidden space-y-5">
+      <div class="glass-card rounded-2xl p-4 sm:p-5">
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-bold text-white">Oyuncu Elo &amp; Yüzey Uzmanlık Radarı</h2>
+            <p class="text-xs text-slate-400">Kaynak: Tennis Abstract Güncel Elo Raporu (14 Aralık 2026) — İstediğiniz oyuncuyu tek tıkla Maç Analizine ekleyin.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="inline-flex rounded-lg border border-court-border bg-court-dark p-0.5">
+              <button type="button" data-rtour="ALL" class="rtour-btn rounded-md bg-emerald-500/20 px-2.5 py-1 text-xs font-bold text-emerald-300">Tümü</button>
+              <button type="button" data-rtour="ATP" class="rtour-btn rounded-md px-2.5 py-1 text-xs font-bold text-slate-400">ATP</button>
+              <button type="button" data-rtour="WTA" class="rtour-btn rounded-md px-2.5 py-1 text-xs font-bold text-slate-400">WTA</button>
+            </div>
+            <input id="player-search" type="text" placeholder="Oyuncu ara..." class="w-44 rounded-lg border border-court-border bg-court-dark px-3 py-1.5 text-xs text-white outline-none focus:border-emerald-400" />
+          </div>
+        </div>
+
+        <div class="overflow-x-auto scrollbar-thin">
+          <table class="w-full min-w-[780px] text-left text-xs">
+            <thead>
+              <tr class="border-b border-court-border text-[11px] uppercase tracking-wider text-slate-400">
+                <th class="pb-2.5 font-semibold">Tur</th>
+                <th class="pb-2.5 font-semibold">Oyuncu</th>
+                <th class="cursor-pointer pb-2.5 font-semibold hover:text-white" data-sort="rank">Sıra ↕</th>
+                <th class="cursor-pointer pb-2.5 font-semibold hover:text-white" data-sort="elo">Genel Elo ↕</th>
+                <th class="cursor-pointer pb-2.5 font-semibold text-sky-300 hover:text-sky-200" data-sort="hElo">Sert (hElo) ↕</th>
+                <th class="cursor-pointer pb-2.5 font-semibold text-amber-300 hover:text-amber-200" data-sort="cElo">Toprak (cElo) ↕</th>
+                <th class="cursor-pointer pb-2.5 font-semibold text-emerald-300 hover:text-emerald-200" data-sort="gElo">Çim (gElo) ↕</th>
+                <th class="cursor-pointer pb-2.5 font-semibold hover:text-white" data-sort="yElo">Sezon yElo ↕</th>
+                <th class="cursor-pointer pb-2.5 font-semibold hover:text-white" data-sort="peak">Zirve ↕</th>
+                <th class="pb-2.5 text-right font-semibold">Hızlı Seç</th>
+              </tr>
+            </thead>
+            <tbody id="players-table-body" class="divide-y divide-court-border/60 tabular-nums"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: TRACKER & CLV ==================== -->
+    <section id="tab-tracker" class="hidden space-y-5">
+      <div class="grid grid-cols-2 gap-3 lg:grid-cols-5">
+        <div class="glass-card rounded-xl p-3.5">
+          <div class="text-[11px] font-semibold text-slate-400">Toplam Kayıt</div>
+          <div id="kpi-total" class="mt-1 tabular-nums text-2xl font-extrabold text-white">0</div>
+        </div>
+        <div class="glass-card rounded-xl p-3.5">
+          <div class="text-[11px] font-semibold text-slate-400">İsabet Oranı</div>
+          <div id="kpi-hitrate" class="mt-1 tabular-nums text-2xl font-extrabold text-emerald-400">-%</div>
+        </div>
+        <div class="glass-card rounded-xl p-3.5">
+          <div class="text-[11px] font-semibold text-slate-400">Ort. EV %</div>
+          <div id="kpi-avgev" class="mt-1 tabular-nums text-2xl font-extrabold text-sky-400">-%</div>
+        </div>
+        <div class="glass-card rounded-xl p-3.5">
+          <div class="text-[11px] font-semibold text-slate-400">Net Kâr / Zarar</div>
+          <div id="kpi-pnl" class="mt-1 tabular-nums text-2xl font-extrabold text-white">0 ₺</div>
+        </div>
+        <div class="glass-card rounded-xl p-3.5">
+          <div class="text-[11px] font-semibold text-slate-400">ROI / Yield %</div>
+          <div id="kpi-roi" class="mt-1 tabular-nums text-2xl font-extrabold text-amber-400">-%</div>
+        </div>
+      </div>
+
+      <div class="glass-card rounded-2xl p-4 sm:p-5">
+        <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-white">Tahmin Defteri &amp; Kapanış Oranı (CLV) Takibi</h2>
+            <p class="text-xs text-slate-400">Kayıtlar tarayıcı belleğinizde tutulur. Kapanış oranını girerek piyasayı yenip yenmediğinizi ölçün.</p>
+          </div>
+          <div class="flex gap-2">
+            <button type="button" id="btn-export-csv" class="rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/25">CSV İndir</button>
+            <button type="button" id="btn-clear-tracker" class="rounded-lg border border-red-500/35 bg-red-500/10 px-3 py-1.5 text-xs font-semibold text-red-300 hover:bg-red-500/20">Temizle</button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto scrollbar-thin">
+          <table class="w-full min-w-[780px] text-left text-xs">
+            <thead>
+              <tr class="border-b border-court-border text-[11px] uppercase tracking-wider text-slate-400">
+                <th class="pb-2 font-semibold">Tarih / Tur</th>
+                <th class="pb-2 font-semibold">Maç</th>
+                <th class="pb-2 font-semibold">Seçim</th>
+                <th class="pb-2 font-semibold">Model %</th>
+                <th class="pb-2 font-semibold">Alınan Oran</th>
+                <th class="pb-2 font-semibold">EV %</th>
+                <th class="pb-2 font-semibold">Tutar (₺)</th>
+                <th class="pb-2 font-semibold">Kapanış (CLV)</th>
+                <th class="pb-2 font-semibold">Sonuç</th>
+                <th class="pb-2 text-right font-semibold">Sil</th>
+              </tr>
+            </thead>
+            <tbody id="tracker-body" class="divide-y divide-court-border/60 tabular-nums"></tbody>
+          </table>
+          <div id="tracker-empty" class="py-10 text-center text-xs text-slate-400">Henüz kayıtlı tahmin yok. Maç Analizi sekmesinden "+ O1 / O2 Tahminini Kaydet" butonuna tıklayarak başlayın.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 5: THE ODDS API ==================== -->
+    <section id="tab-oddsapi" class="hidden space-y-5">
+      <div class="glass-card rounded-2xl p-4 sm:p-5">
+        <div class="mb-4 flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <div class="flex items-center gap-2">
+              <h2 class="text-base font-bold text-white">The Odds API v4 — Canlı Tenis Oranları</h2>
+              <span id="oddsapi-status-pill" class="rounded-full border border-slate-600 bg-slate-800 px-2.5 py-0.5 text-[10px] font-bold text-slate-300">Bağlı Değil</span>
+            </div>
+            <p class="mt-0.5 text-xs text-slate-400">API anahtarınız yalnızca kendi tarayıcınızda saklanır (localStorage). Doğrudan <code class="rounded bg-court-dark px-1 py-0.5 text-[11px] text-emerald-300">api.the-odds-api.com</code> adresine bağlanır.</p>
+          </div>
+          <div id="oddsapi-quota-box" class="hidden rounded-xl border border-court-border bg-court-dark px-3 py-2 text-right tabular-nums">
+            <div class="text-[10px] uppercase tracking-wider text-slate-400">Kalan İstek</div>
+            <div id="oddsapi-quota-val" class="text-sm font-extrabold text-emerald-400">-</div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 gap-3 md:grid-cols-12 md:items-end">
+          <div class="md:col-span-5">
+            <label for="oddsapi-key" class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-slate-400">The Odds API Key</label>
+            <div class="flex gap-2">
+              <input id="oddsapi-key" type="password" placeholder="API anahtarınızı yapıştırın..." class="w-full rounded-xl border border-court-border bg-court-dark px-3 py-2 text-xs font-medium text-white outline-none focus:border-emerald-400" />
+              <button type="button" id="oddsapi-toggle-key" class="rounded-xl border border-court-border bg-court-dark px-2.5 py-2 text-xs text-slate-400 hover:text-white" title="Göster/Gizle">👁</button>
+            </div>
+          </div>
+
+          <div class="md:col-span-2">
+            <label for="oddsapi-region" class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-slate-400">Bölge (Büro)</label>
+            <select id="oddsapi-region" class="w-full rounded-xl border border-court-border bg-court-dark px-3 py-2 text-xs font-semibold text-white outline-none focus:border-emerald-400">
+              <option value="eu">Avrupa (eu)</option>
+              <option value="uk">İngiltere (uk)</option>
+              <option value="us">ABD (us)</option>
+              <option value="au">Avustralya (au)</option>
+            </select>
+          </div>
+
+          <div class="md:col-span-5 flex flex-wrap gap-2">
+            <button type="button" id="oddsapi-btn-save" class="flex-1 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-3 py-2 text-xs font-bold text-emerald-300 transition hover:bg-emerald-500/25">Kaydet &amp; Turnuvaları Tara</button>
+            <button type="button" id="oddsapi-btn-clear" class="rounded-xl border border-red-500/35 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-300 transition hover:bg-red-500/20">Anahtarı Sil</button>
+          </div>
+        </div>
+
+        <div id="oddsapi-error" class="mt-3 hidden rounded-xl border border-red-500/40 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-200"></div>
+
+        <!-- Tournament Picker -->
+        <div class="mt-4 grid grid-cols-1 gap-3 border-t border-court-border pt-4 md:grid-cols-12 md:items-end">
+          <div class="md:col-span-8">
+            <label for="oddsapi-sport" class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-slate-400">Aktif Tenis Turnuvası</label>
+            <select id="oddsapi-sport" class="w-full rounded-xl border border-court-border bg-court-dark px-3 py-2 text-xs font-semibold text-white outline-none focus:border-sky-400">
+              <option value="">Önce API anahtarı girip "Turnuvaları Tara"ya tıklayın...</option>
+            </select>
+          </div>
+          <div class="md:col-span-4">
+            <button type="button" id="oddsapi-btn-fetch" class="w-full rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 px-4 py-2 text-xs font-extrabold text-slate-950 shadow-lg transition hover:brightness-110">Canlı Oranları Çek (H2H)</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Live Odds Results Table -->
+      <div class="glass-card rounded-2xl p-4 sm:p-5">
+        <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-bold text-white">Çekilen Maçlar &amp; Otomatik Değer Taraması</h3>
+            <p class="text-[11px] text-slate-400">Tennis Abstract Elo veritabanımızdaki oyuncular otomatik eşleştirilir ve en iyi büro oranı üzerinden EV% hesaplanır.</p>
+          </div>
+          <span id="oddsapi-match-count" class="rounded-lg border border-court-border bg-court-dark px-2.5 py-1 text-[11px] font-semibold text-slate-300">0 Maç</span>
+        </div>
+
+        <div class="overflow-x-auto scrollbar-thin">
+          <table class="w-full min-w-[820px] text-left text-xs">
+            <thead>
+              <tr class="border-b border-court-border text-[11px] uppercase tracking-wider text-slate-400">
+                <th class="pb-2 font-semibold">Saat</th>
+                <th class="pb-2 font-semibold">Maç (Büro En İyi Oran)</th>
+                <th class="pb-2 font-semibold">Büro</th>
+                <th class="pb-2 font-semibold">Elo Eşleşme</th>
+                <th class="pb-2 font-semibold">Model O1 / O2</th>
+                <th class="pb-2 font-semibold">En İyi EV%</th>
+                <th class="pb-2 text-right font-semibold">İşlem</th>
+              </tr>
+            </thead>
+            <tbody id="oddsapi-body" class="divide-y divide-court-border/60 tabular-nums"></tbody>
+          </table>
+          <div id="oddsapi-empty" class="py-10 text-center text-xs text-slate-400">
+            Henüz canlı oran çekilmedi. API anahtarınızı kaydedin, aktif bir ATP/WTA turnuvası seçin ve <strong>Canlı Oranları Çek</strong> butonuna basın.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="mt-8 border-t border-court-border pt-4 text-center text-[11px] text-slate-500">
+      Veri kaynağı: Tennis Abstract Elo Raporları (14 Aralık 2026). Servis puanı yüzdeleri etkileşimli model girişidir. Bu uygulama istatistiksel analiz ve eğitim amaçlıdır; hiçbir tahmin modeli kesin kazanç garanti etmez.
+    </footer>
+  </main>
+
+  <script>
+    // ==================== REAL DATA (TENNIS ABSTRACT DEC 14, 2026) ====================
+    const PLAYERS = [
+      // ATP Top 25
+      { id: 'atp-sinner', tour: 'ATP', name: 'Jannik Sinner', age: 24.8, rank: 2, elo: 2296.2, hElo: 2233.7, cElo: 2186.4, gElo: 2100.1, peak: 2339.2, yElo: 2321.4, rec: '44-3' },
+      { id: 'atp-alcaraz', tour: 'ATP', name: 'Carlos Alcaraz', age: 23.5, rank: 3, elo: 2222.7, hElo: 2174.0, cElo: 2124.6, gElo: 2052.2, peak: 2308.4, yElo: 2287.0, rec: '49-5' },
+      { id: 'atp-zverev', tour: 'ATP', name: 'Alexander Zverev', age: 29.5, rank: 1, elo: 2106.2, hElo: 2049.4, cElo: 2054.3, gElo: 1953.3, peak: 2176.5, yElo: 2120.2, rec: '71-20' },
+      { id: 'atp-djokovic', tour: 'ATP', name: 'Novak Djokovic', age: 39.4, rank: 12, elo: 2047.1, hElo: 1998.0, cElo: 1953.1, gElo: 1932.0, peak: 2463.2, yElo: 1946.8, rec: '21-10' },
+      { id: 'atp-shelton', tour: 'ATP', name: 'Ben Shelton', age: 24.1, rank: 4, elo: 1996.9, hElo: 1959.3, cElo: 1863.3, gElo: 1862.6, peak: 2036.2, yElo: 2005.2, rec: '47-21' },
+      { id: 'atp-deminaur', tour: 'ATP', name: 'Alex De Minaur', age: 27.7, rank: 11, elo: 1991.4, hElo: 1955.4, cElo: 1884.7, gElo: 1855.6, peak: 2053.1, yElo: 2002.8, rec: '48-23' },
+      { id: 'atp-medvedev', tour: 'ATP', name: 'Daniil Medvedev', age: 30.7, rank: 5, elo: 1991.2, hElo: 1959.9, cElo: 1895.3, gElo: 1859.5, peak: 2201.2, yElo: 2002.6, rec: '54-22' },
+      { id: 'atp-fils', tour: 'ATP', name: 'Arthur Fils', age: 22.4, rank: 6, elo: 1982.2, hElo: 1922.5, cElo: 1935.8, gElo: 1777.3, peak: 2057.5, yElo: 1960.8, rec: '42-18' },
+      { id: 'atp-adf', tour: 'ATP', name: 'Alejandro Davidovich Fokina', age: 27.3, rank: 16, elo: 1972.7, hElo: 1931.5, cElo: 1849.5, gElo: 1830.1, peak: 1972.7, yElo: 2059.6, rec: '33-16' },
+      { id: 'atp-fritz', tour: 'ATP', name: 'Taylor Fritz', age: 29.0, rank: 9, elo: 1972.1, hElo: 1909.9, cElo: 1792.4, gElo: 1892.9, peak: 2070.2, yElo: 2033.7, rec: '47-25' },
+      { id: 'atp-lehecka', tour: 'ATP', name: 'Jiri Lehecka', age: 25.0, rank: 14, elo: 1966.3, hElo: 1921.2, cElo: 1847.9, gElo: 1830.2, peak: 1989.9, yElo: 1982.1, rec: '42-22' },
+      { id: 'atp-paul', tour: 'ATP', name: 'Tommy Paul', age: 29.4, rank: 13, elo: 1963.7, hElo: 1905.0, cElo: 1893.1, gElo: 1805.3, peak: 2028.8, yElo: 1985.9, rec: '49-22' },
+      { id: 'atp-ruud', tour: 'ATP', name: 'Casper Ruud', age: 27.8, rank: 18, elo: 1950.1, hElo: 1877.4, cElo: 1950.3, gElo: 1687.1, peak: 2071.9, yElo: 1936.9, rec: '37-22' },
+      { id: 'atp-faa', tour: 'ATP', name: 'Felix Auger Aliassime', age: 26.2, rank: 17, elo: 1944.3, hElo: 1900.6, cElo: 1857.1, gElo: 1805.1, peak: 2062.7, yElo: 1905.0, rec: '38-20' },
+      { id: 'atp-jodar', tour: 'ATP', name: 'Rafael Jodar', age: 20.1, rank: 10, elo: 1940.4, hElo: 1874.0, cElo: 1925.7, gElo: 1699.5, peak: 2050.0, yElo: 1933.0, rec: '58-24' },
+      { id: 'atp-musetti', tour: 'ATP', name: 'Lorenzo Musetti', age: 24.7, rank: 27, elo: 1935.7, hElo: 1883.8, cElo: 1883.5, gElo: 1781.3, peak: 2050.5, yElo: 2003.7, rec: '33-15' },
+      { id: 'atp-vacherot', tour: 'ATP', name: 'Valentin Vacherot', age: 27.9, rank: 26, elo: 1924.6, hElo: 1880.8, cElo: 1791.5, gElo: 1616.3, peak: 1934.3, yElo: 1955.4, rec: '29-19' },
+      { id: 'atp-tiafoe', tour: 'ATP', name: 'Frances Tiafoe', age: 28.8, rank: 8, elo: 1921.9, hElo: 1871.7, cElo: 1829.3, gElo: 1819.7, peak: 1974.0, yElo: 1923.4, rec: '45-23' },
+      { id: 'atp-tsitsipas', tour: 'ATP', name: 'Stefanos Tsitsipas', age: 28.1, rank: 36, elo: 1901.9, hElo: 1856.3, cElo: 1898.1, gElo: 1711.6, peak: 2145.1, yElo: 1926.9, rec: '43-23' },
+      { id: 'atp-tien', tour: 'ATP', name: 'Learner Tien', age: 20.9, rank: 22, elo: 1900.6, hElo: 1857.3, cElo: 1801.1, gElo: 1691.0, peak: 1977.0, yElo: 1876.8, rec: '34-22' },
+      { id: 'atp-hurkacz', tour: 'ATP', name: 'Hubert Hurkacz', age: 29.7, rank: 30, elo: 1893.3, hElo: 1842.0, cElo: 1808.3, gElo: 1766.0, peak: 2022.5, yElo: 1914.1, rec: '40-25' },
+      { id: 'atp-bublik', tour: 'ATP', name: 'Alexander Bublik', age: 29.3, rank: 25, elo: 1892.1, hElo: 1839.6, cElo: 1825.2, gElo: 1814.7, peak: 1988.6, yElo: 1860.7, rec: '31-22' },
+      { id: 'atp-nakashima', tour: 'ATP', name: 'Brandon Nakashima', age: 25.2, rank: 19, elo: 1883.3, hElo: 1837.6, cElo: 1757.0, gElo: 1769.4, peak: 1934.4, yElo: 1877.7, rec: '36-23' },
+      { id: 'atp-michelsen', tour: 'ATP', name: 'Alex Michelsen', age: 22.2, rank: 35, elo: 1881.5, hElo: 1849.2, cElo: 1722.6, gElo: 1728.2, peak: 1904.8, yElo: 1898.9, rec: '41-26' },
+      { id: 'atp-mensik', tour: 'ATP', name: 'Jakub Mensik', age: 21.2, rank: 15, elo: 1871.8, hElo: 1829.3, cElo: 1831.3, gElo: 1686.1, peak: 1968.7, yElo: 1843.3, rec: '38-24' },
+      // WTA Top 20
+      { id: 'wta-rybakina', tour: 'WTA', name: 'Elena Rybakina', age: 27.3, rank: 1, elo: 2159.6, hElo: 2143.5, cElo: 2020.2, gElo: 1902.5, peak: 2199.5, yElo: 2169.4, rec: '54-14' },
+      { id: 'wta-sabalenka', tour: 'WTA', name: 'Aryna Sabalenka', age: 28.5, rank: 3, elo: 2139.1, hElo: 2113.3, cElo: 2062.7, gElo: 1948.4, peak: 2271.7, yElo: 2012.6, rec: '48-13' },
+      { id: 'wta-gauff', tour: 'WTA', name: 'Coco Gauff', age: 22.6, rank: 4, elo: 2129.3, hElo: 2085.2, cElo: 2047.4, gElo: 1894.8, peak: 2155.7, yElo: 2146.9, rec: '50-16' },
+      { id: 'wta-andreeva', tour: 'WTA', name: 'Mirra Andreeva', age: 19.5, rank: 2, elo: 2111.7, hElo: 2065.1, cElo: 2053.4, gElo: 1825.4, peak: 2159.2, yElo: 2147.2, rec: '55-16' },
+      { id: 'wta-pegula', tour: 'WTA', name: 'Jessica Pegula', age: 32.7, rank: 5, elo: 2095.0, hElo: 2051.1, cElo: 1940.6, gElo: 1915.6, peak: 2121.2, yElo: 2088.5, rec: '52-16' },
+      { id: 'wta-swiatek', tour: 'WTA', name: 'Iga Swiatek', age: 25.3, rank: 9, elo: 2091.6, hElo: 2052.1, cElo: 2021.9, gElo: 1920.3, peak: 2291.0, yElo: 2073.5, rec: '42-16' },
+      { id: 'wta-noskova', tour: 'WTA', name: 'Linda Noskova', age: 21.9, rank: 7, elo: 2060.4, hElo: 1986.6, cElo: 1854.1, gElo: 1946.2, peak: 2079.4, yElo: 2093.7, rec: '42-17' },
+      { id: 'wta-svitolina', tour: 'WTA', name: 'Elina Svitolina', age: 32.1, rank: 6, elo: 2040.2, hElo: 1981.9, cElo: 1979.6, gElo: 1827.5, peak: 2120.6, yElo: 2035.4, rec: '53-19' },
+      { id: 'wta-osaka', tour: 'WTA', name: 'Naomi Osaka', age: 29.0, rank: 17, elo: 2007.9, hElo: 1945.9, cElo: 1896.4, gElo: 1833.0, peak: 2193.3, yElo: 2017.3, rec: '31-13' },
+      { id: 'wta-shnaider', tour: 'WTA', name: 'Diana Shnaider', age: 22.6, rank: 11, elo: 1993.7, hElo: 1954.2, cElo: 1892.2, gElo: 1750.8, peak: 2005.2, yElo: 2036.1, rec: '39-23' },
+      { id: 'wta-kostyuk', tour: 'WTA', name: 'Marta Kostyuk', age: 24.3, rank: 10, elo: 1989.6, hElo: 1906.2, cElo: 1958.6, gElo: 1788.6, peak: 2079.2, yElo: 1944.6, rec: '36-15' },
+      { id: 'wta-keys', tour: 'WTA', name: 'Madison Keys', age: 31.5, rank: 19, elo: 1971.7, hElo: 1908.9, cElo: 1886.2, gElo: 1839.6, peak: 2090.1, yElo: 1963.0, rec: '35-15' },
+      { id: 'wta-muchova', tour: 'WTA', name: 'Karolina Muchova', age: 30.2, rank: 8, elo: 1964.1, hElo: 1914.0, cElo: 1781.5, gElo: 1794.1, peak: 2103.6, yElo: 2034.2, rec: '43-14' },
+      { id: 'wta-zheng', tour: 'WTA', name: 'Qinwen Zheng', age: 23.9, rank: 22, elo: 1960.5, hElo: 1939.1, cElo: 1865.5, gElo: 1668.7, peak: 2098.3, yElo: 2039.5, rec: '22-14' },
+      { id: 'wta-jovic', tour: 'WTA', name: 'Iva Jovic', age: 18.8, rank: 13, elo: 1953.9, hElo: 1900.4, cElo: 1816.9, gElo: 1837.9, peak: 1988.0, yElo: 1962.6, rec: '42-22' },
+      { id: 'wta-eala', tour: 'WTA', name: 'Alexandra Eala', age: 21.4, rank: 15, elo: 1951.9, hElo: 1898.6, cElo: 1705.5, gElo: 1834.2, peak: 1997.2, yElo: 1976.8, rec: '48-25' },
+      { id: 'wta-bencic', tour: 'WTA', name: 'Belinda Bencic', age: 29.6, rank: 20, elo: 1949.5, hElo: 1903.6, cElo: 1829.4, gElo: 1784.2, peak: 2100.0, yElo: 1872.4, rec: '29-15' },
+      { id: 'wta-anisimova', tour: 'WTA', name: 'Amanda Anisimova', age: 24.9, rank: 23, elo: 1949.4, hElo: 1909.4, cElo: 1769.3, gElo: 1788.0, peak: 2086.9, yElo: 1953.5, rec: '22-12' },
+      { id: 'wta-cirstea', tour: 'WTA', name: 'Sorana Cirstea', age: 36.5, rank: 16, elo: 1921.4, hElo: 1875.5, cElo: 1838.2, gElo: 1685.4, peak: 1972.4, yElo: 1883.8, rec: '42-18' },
+      { id: 'wta-kalinskaya', tour: 'WTA', name: 'Anna Kalinskaya', age: 27.8, rank: 26, elo: 1914.0, hElo: 1868.2, cElo: 1808.0, gElo: 1737.4, peak: 1948.6, yElo: 1906.5, rec: '27-19' }
+    ];
+
+    // ==================== STATE ====================
+    const state = {
+      tour: 'ATP',
+      format: 3, // 3 or 5
+      surface: 'hard', // hard | clay | grass
+      p1Id: 'atp-sinner',
+      p2Id: 'atp-alcaraz',
+      spw1: 65.2,
+      spw2: 63.8,
+      eloWeight: 55,
+      courtSpeed: 0,
+      fat1: 0,
+      fat2: 0,
+      h2h: 0,
+      formWeight: 20,
+      odds1: 1.62,
+      odds2: 2.35,
+      bankroll: 10000,
+      lastPrediction: null,
+      mcCache: null,
+      // Radar tab
+      radarTour: 'ALL',
+      radarSort: 'elo',
+      radarDir: -1,
+      radarQuery: '',
+      // Live tab
+      live: {
+        s1: 0, s2: 0, g1: 0, g2: 0, pt1: 0, pt2: 0, server: 1,
+        finished: false, winner: 0,
+        history: [],
+        probLog: []
+      },
+      // Tracker tab
+      tracker: []
+    };
+
+    try {
+      const saved = localStorage.getItem('acequant_tracker_v1');
+      if (saved) state.tracker = JSON.parse(saved) || [];
+    } catch (e) { /* ignore storage errors */ }
+
+    let charts = { radar: null, sets: null, games: null, live: null };
+
+    // ==================== HELPERS ====================
+    const getPlayer = (id) => PLAYERS.find(p => p.id === id) || PLAYERS[0];
+    const getSurfaceElo = (p, surface) => surface === 'clay' ? p.cElo : surface === 'grass' ? p.gElo : p.hElo;
+    const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+    const fmtPct = (p) => `${(p * 100).toFixed(1)}%`;
+    const fmtOdds = (p) => (p > 0.001 && p < 0.9999) ? (1 / p).toFixed(2) : (p >= 0.9999 ? '1.01' : '99.00');
+
+    function showToast(msg, isError = false) {
+      const wrap = document.getElementById('toast');
+      const inner = document.getElementById('toast-inner');
+      const text = document.getElementById('toast-text');
+      text.textContent = msg;
+      inner.className = isError
+        ? 'flex items-center gap-2.5 rounded-xl border border-red-500/40 bg-slate-900/95 px-4 py-3 text-sm font-medium text-red-300 shadow-2xl'
+        : 'flex items-center gap-2.5 rounded-xl border border-emerald-500/40 bg-slate-900/95 px-4 py-3 text-sm font-medium text-emerald-300 shadow-2xl';
+      wrap.classList.remove('hidden');
+      clearTimeout(wrap._timer);
+      wrap._timer = setTimeout(() => wrap.classList.add('hidden'), 2600);
+    }
+
+    // ==================== EXACT MARKOV TENNIS ENGINE ====================
+    // Probability server wins a standard service game from (a, b) points
+    function gameProbFromState(p, a, b) {
+      const q = 1 - p;
+      const deuce = (p * p) / (p * p + q * q);
+      if (a >= 4 && a - b >= 2) return 1;
+      if (b >= 4 && b - a >= 2) return 0;
+      if (a >= 3 && b >= 3) {
+        if (a === b) return deuce;
+        if (a > b) return p + q * deuce;
+        return p * deuce;
+      }
+      return p * gameProbFromState(p, a + 1, b) + q * gameProbFromState(p, a, b + 1);
+    }
+
+    function holdProb(p) {
+      return gameProbFromState(p, 0, 0);
+    }
+
+    // Tiebreak: P1 starts serving (point 0), then P2 serves 2 points (1,2), P1 serves 2 (3,4), etc.
+    function tiebreakProb(p1, p2, a = 0, b = 0, firstServer = 1) {
+      const memo = new Map();
+      function solve(x, y) {
+        if (x >= 7 && x - y >= 2) return 1;
+        if (y >= 7 && y - x >= 2) return 0;
+        if (x >= 6 && y >= 6 && x === y) {
+          // Exact deuce tiebreak from 6-6: 2-point cycles (1 srv P1, 1 srv P2)
+          const pWinBoth = p1 * (1 - p2);
+          const pLoseBoth = (1 - p1) * p2;
+          return pWinBoth / (pWinBoth + pLoseBoth);
+        }
+        const key = `${x},${y}`;
+        if (memo.has(key)) return memo.get(key);
+        const total = x + y;
+        const block = Math.floor((total + 1) / 2);
+        const server = (block % 2 === 0) ? firstServer : (3 - firstServer);
+        const q = (server === 1) ? p1 : (1 - p2);
+        let res;
+        if (x >= 6 && y >= 6) {
+          // Advantage state in TB
+          if (x > y) {
+            const pDeuce = (p1 * (1 - p2)) / (p1 * (1 - p2) + (1 - p1) * p2);
+            res = q + (1 - q) * pDeuce;
+          } else {
+            const pDeuce = (p1 * (1 - p2)) / (p1 * (1 - p2) + (1 - p1) * p2);
+            res = q * pDeuce;
+          }
+        } else {
+          res = q * solve(x + 1, y) + (1 - q) * solve(x, y + 1);
+        }
+        memo.set(key, res);
+        return res;
+      }
+      return solve(a, b);
+    }
+
+    // Set win probability for P1 given game score (g1, g2) and who serves the current game
+    function setProbFromState(p1, p2, g1, g2, server) {
+      const h1 = holdProb(p1);
+      const h2 = holdProb(p2);
+      const tb = tiebreakProb(p1, p2, 0, 0, server);
+      const memo = new Map();
+      function solve(x, y, srv) {
+        if (x >= 6 && x - y >= 2) return 1;
+        if (y >= 6 && y - x >= 2) return 0;
+        if (x === 6 && y === 6) return tb;
+        const key = `${x},${y},${srv}`;
+        if (memo.has(key)) return memo.get(key);
+        const pWinGame = (srv === 1) ? h1 : (1 - h2);
+        const nextSrv = 3 - srv;
+        const res = pWinGame * solve(x + 1, y, nextSrv) + (1 - pWinGame) * solve(x, y + 1, nextSrv);
+        memo.set(key, res);
+        return res;
+      }
+      return solve(g1, g2, server);
+    }
+
+    // Match win prob from sets won (s1, s2) given single-set win probability
+    function matchProbFromSets(pSet, s1, s2, bestOf) {
+      const target = Math.ceil(bestOf / 2);
+      if (s1 >= target) return 1;
+      if (s2 >= target) return 0;
+      const memo = new Map();
+      function solve(a, b) {
+        if (a >= target) return 1;
+        if (b >= target) return 0;
+        const key = `${a},${b}`;
+        if (memo.has(key)) return memo.get(key);
+        const res = pSet * solve(a + 1, b) + (1 - pSet) * solve(a, b + 1);
+        memo.set(key, res);
+        return res;
+      }
+      return solve(s1, s2);
+    }
+
+    // Full live match win probability from ANY exact score state
+    function liveMatchWinProb(p1, p2, s1, s2, g1, g2, pt1, pt2, server, bestOf) {
+      const target = Math.ceil(bestOf / 2);
+      if (s1 >= target) return 1;
+      if (s2 >= target) return 0;
+      const pSetFresh = setProbFromState(p1, p2, 0, 0, 1);
+      const pWinIfWinSet = matchProbFromSets(pSetFresh, s1 + 1, s2, bestOf);
+      const pWinIfLoseSet = matchProbFromSets(pSetFresh, s1, s2 + 1, bestOf);
+
+      let pWinCurrentSet;
+      if (g1 === 6 && g2 === 6) {
+        // Currently in tiebreak
+        pWinCurrentSet = tiebreakProb(p1, p2, pt1, pt2, server);
+      } else {
+        const pWinGame = (server === 1)
+          ? gameProbFromState(p1, pt1, pt2)
+          : (1 - gameProbFromState(p2, pt2, pt1));
+        const nextSrv = 3 - server;
+        const pSetIfWinG = setProbFromState(p1, p2, g1 + 1, g2, nextSrv);
+        const pSetIfLoseG = setProbFromState(p1, p2, g1, g2 + 1, nextSrv);
+        pWinCurrentSet = pWinGame * pSetIfWinG + (1 - pWinGame) * pSetIfLoseG;
+      }
+      return pWinCurrentSet * pWinIfWinSet + (1 - pWinCurrentSet) * pWinIfLoseSet;
+    }
+
+    // Exact set score distribution for Bo3 or Bo5
+    function setScoreDistribution(pSet, bestOf) {
+      const q = 1 - pSet;
+      if (bestOf === 3) {
+        return [
+          { label: 'O1 2-0', prob: pSet * pSet, p1: true },
+          { label: 'O1 2-1', prob: 2 * pSet * pSet * q, p1: true },
+          { label: 'O2 2-1', prob: 2 * q * q * pSet, p1: false },
+          { label: 'O2 2-0', prob: q * q, p1: false }
+        ];
+      }
+      return [
+        { label: 'O1 3-0', prob: Math.pow(pSet, 3), p1: true },
+        { label: 'O1 3-1', prob: 3 * Math.pow(pSet, 3) * q, p1: true },
+        { label: 'O1 3-2', prob: 6 * Math.pow(pSet, 3) * q * q, p1: true },
+        { label: 'O2 3-2', prob: 6 * Math.pow(q, 3) * pSet * pSet, p1: false },
+        { label: 'O2 3-1', prob: 3 * Math.pow(q, 3) * pSet, p1: false },
+        { label: 'O2 3-0', prob: Math.pow(q, 3), p1: false }
+      ];
+    }
+
+    // Bo3 probability -> Bo5 probability (via exact set prob inversion)
+    function bo3ToBo5(pBo3) {
+      if (pBo3 <= 0.001) return 0.001;
+      if (pBo3 >= 0.999) return 0.999;
+      let lo = 0, hi = 1;
+      for (let i = 0; i < 40; i++) {
+        const mid = (lo + hi) / 2;
+        const val = mid * mid * (3 - 2 * mid);
+        if (val < pBo3) lo = mid; else hi = mid;
+      }
+      const s = (lo + hi) / 2;
+      return Math.pow(s, 3) * (10 - 15 * s + 6 * s * s);
+    }
+
+    // Fast Monte Carlo for total games distribution & tiebreak probability
+    function runMonteCarlo(p1, p2, bestOf, runs = 2000) {
+      const h1 = holdProb(p1);
+      const h2 = holdProb(p2);
+      const tbWin1 = tiebreakProb(p1, p2, 0, 0, 1);
+      const target = Math.ceil(bestOf / 2);
+      const gamesArr = [];
+      let tbSets = 0;
+      let totalSets = 0;
+      let totalGames = 0;
+
+      for (let m = 0; m < runs; m++) {
+        let s1 = 0, s2 = 0, srv = Math.random() < 0.5 ? 1 : 2, mGames = 0;
+        while (s1 < target && s2 < target) {
+          let g1 = 0, g2 = 0;
+          totalSets++;
+          while (true) {
+            if (g1 === 6 && g2 === 6) {
+              tbSets++;
+              mGames += 1;
+              if (Math.random() < tbWin1) s1++; else s2++;
+              srv = 3 - srv;
+              break;
+            }
+            const win1 = Math.random() < (srv === 1 ? h1 : (1 - h2));
+            if (win1) g1++; else g2++;
+            mGames++;
+            srv = 3 - srv;
+            if (g1 >= 6 && g1 - g2 >= 2) { s1++; break; }
+            if (g2 >= 6 && g2 - g1 >= 2) { s2++; break; }
+          }
+        }
+        gamesArr.push(mGames);
+        totalGames += mGames;
+      }
+
+      const avgGames = totalGames / runs;
+      const tbRate = tbSets / Math.max(1, totalSets);
+      const lines = bestOf === 3
+        ? [19.5, 20.5, 21.5, 22.5, 23.5, 24.5]
+        : [33.5, 35.5, 37.5, 39.5, 41.5, 43.5];
+
+      const overRates = lines.map(line => ({
+        line,
+        over: gamesArr.filter(g => g > line).length / runs
+      }));
+
+      // Histogram bins
+      const minG = Math.min(...gamesArr);
+      const maxG = Math.max(...gamesArr);
+      const binSize = bestOf === 3 ? 2 : 4;
+      const bins = [];
+      for (let b = Math.floor(minG / binSize) * binSize; b <= maxG; b += binSize) {
+        const count = gamesArr.filter(g => g >= b && g < b + binSize).length;
+        bins.push({ label: `${b}-${b + binSize - 1}`, count, pct: (count / runs) * 100 });
+      }
+
+      return { avgGames, tbRate, overRates, bins };
+    }
+
+    // Derive sensible serve point win % baseline from surface Elo difference
+    function deriveBaselineSPW(p1, p2, surface, tour) {
+      const base = tour === 'WTA'
+        ? (surface === 'grass' ? 58.5 : surface === 'clay' ? 55.5 : 57.5)
+        : (surface === 'grass' ? 66.5 : surface === 'clay' ? 62.5 : 64.5);
+      const diff = (getSurfaceElo(p1, surface) - getSurfaceElo(p2, surface));
+      // Approx 100 Elo ~ +2.2% serve edge distributed symmetrically
+      const edge = clamp((diff / 100) * 1.15, -6, 6);
+      return {
+        spw1: Math.round((base + edge) * 10) / 10,
+        spw2: Math.round((base - edge) * 10) / 10
+      };
+    }
+
+    // ==================== UI POPULATION & UPDATE ====================
+    function populatePlayerSelects() {
+      const list = PLAYERS.filter(p => p.tour === state.tour);
+      const s1 = document.getElementById('select-p1');
+      const s2 = document.getElementById('select-p2');
+      s1.innerHTML = '';
+      s2.innerHTML = '';
+      list.forEach(p => {
+        const sElo = getSurfaceElo(p, state.surface).toFixed(0);
+        const opt1 = new Option(`#${p.rank} ${p.name} (${sElo} ${state.surface.toUpperCase()})`, p.id);
+        const opt2 = new Option(`#${p.rank} ${p.name} (${sElo} ${state.surface.toUpperCase()})`, p.id);
+        s1.add(opt1);
+        s2.add(opt2);
+      });
+      if (!list.some(p => p.id === state.p1Id)) state.p1Id = list[0].id;
+      if (!list.some(p => p.id === state.p2Id) || state.p2Id === state.p1Id) state.p2Id = list[1].id;
+      s1.value = state.p1Id;
+      s2.value = state.p2Id;
+    }
+
+    function syncSPWDefaults() {
+      const p1 = getPlayer(state.p1Id);
+      const p2 = getPlayer(state.p2Id);
+      const d = deriveBaselineSPW(p1, p2, state.surface, state.tour);
+      state.spw1 = d.spw1;
+      state.spw2 = d.spw2;
+      document.getElementById('rng-spw1').value = state.spw1;
+      document.getElementById('rng-spw2').value = state.spw2;
+    }
+
+    function computeAndRender(rerunMC = true) {
+      const p1 = getPlayer(state.p1Id);
+      const p2 = getPlayer(state.p2Id);
+      const surf1 = getSurfaceElo(p1, state.surface);
+      const surf2 = getSurfaceElo(p2, state.surface);
+
+      // Effective Elo with Surface (60%) + Overall (40-form) + Season yElo (form) + fatigue + H2H
+      const fw = state.formWeight / 100;
+      const baseElo1 = surf1 * (0.65 - fw * 0.4) + p1.elo * (0.35 - fw * 0.6) + p1.yElo * fw;
+      const baseElo2 = surf2 * (0.65 - fw * 0.4) + p2.elo * (0.35 - fw * 0.6) + p2.yElo * fw;
+      const effElo1 = baseElo1 + state.fat1 + state.h2h;
+      const effElo2 = baseElo2 + state.fat2;
+      const eloDiff = effElo1 - effElo2;
+
+      const pEloBo3 = 1 / (1 + Math.pow(10, -eloDiff / 400));
+      const pEloFinal = state.format === 5 ? bo3ToBo5(pEloBo3) : pEloBo3;
+
+      // Markov with court speed adjustment
+      const spw1Adj = clamp((state.spw1 + state.courtSpeed) / 100, 0.42, 0.84);
+      const spw2Adj = clamp((state.spw2 + state.courtSpeed) / 100, 0.42, 0.84);
+      const pSetMarkov = setProbFromState(spw1Adj, spw2Adj, 0, 0, 1);
+      const pMarkovFinal = matchProbFromSets(pSetMarkov, 0, 0, state.format);
+
+      // Ensemble Blend
+      const wElo = state.eloWeight / 100;
+      const wMk = 1 - wElo;
+      const p1Prob = clamp(pEloFinal * wElo + pMarkovFinal * wMk, 0.01, 0.99);
+      const p2Prob = 1 - p1Prob;
+
+      // Agreement / Confidence index
+      const modelGap = Math.abs(pEloFinal - pMarkovFinal);
+      const confScore = Math.round(clamp(96 - modelGap * 180, 48, 96));
+
+      // Derived hold & set1
+      const h1 = holdProb(spw1Adj);
+      const h2 = holdProb(spw2Adj);
+      const pSet1 = clamp(pSetMarkov * 0.5 + (pEloBo3 > 0.5 ? Math.min(0.85, pEloBo3 - 0.04) : Math.max(0.15, pEloBo3 + 0.04)) * 0.5, 0.05, 0.95);
+
+      // Monte Carlo
+      if (rerunMC || !state.mcCache) {
+        state.mcCache = runMonteCarlo(spw1Adj, spw2Adj, state.format, 2000);
+      }
+      const mc = state.mcCache;
+
+      // Store last prediction
+      state.lastPrediction = {
+        p1, p2, p1Prob, p2Prob, pEloFinal, pMarkovFinal, spw1Adj, spw2Adj, pSet1, pSetMarkov
+      };
+
+      // Update Hero Labels
+      document.getElementById('p1-meta-badge').textContent = `Elo: ${p1.elo.toFixed(0)} | ${state.surface.toUpperCase()}: ${surf1.toFixed(0)}`;
+      document.getElementById('p2-meta-badge').textContent = `Elo: ${p2.elo.toFixed(0)} | ${state.surface.toUpperCase()}: ${surf2.toFixed(0)}`;
+      document.getElementById('hero-p1-name').textContent = p1.name;
+      document.getElementById('hero-p2-name').textContent = p2.name;
+      document.getElementById('hero-p1-prob').textContent = fmtPct(p1Prob);
+      document.getElementById('hero-p2-prob').textContent = fmtPct(p2Prob);
+      document.getElementById('hero-p1-fair').textContent = fmtOdds(p1Prob);
+      document.getElementById('hero-p2-fair').textContent = fmtOdds(p2Prob);
+      document.getElementById('hero-p1-elo').textContent = fmtPct(pEloFinal);
+      document.getElementById('hero-p2-elo').textContent = fmtPct(1 - pEloFinal);
+      document.getElementById('hero-p1-markov').textContent = fmtPct(pMarkovFinal);
+      document.getElementById('hero-p2-markov').textContent = fmtPct(1 - pMarkovFinal);
+
+      document.getElementById('bar-p1').style.width = `${(p1Prob * 100).toFixed(1)}%`;
+      document.getElementById('bar-p2').style.width = `${(p2Prob * 100).toFixed(1)}%`;
+      document.getElementById('bar-p1-hold').textContent = `Servis Tutma O1: ${fmtPct(h1)}`;
+      document.getElementById('bar-p2-hold').textContent = `Servis Tutma O2: ${fmtPct(h2)}`;
+      document.getElementById('bar-diff-elo').textContent = `Efektif Elo Farkı: ${eloDiff >= 0 ? '+' : ''}${eloDiff.toFixed(1)}`;
+
+      const confEl = document.getElementById('confidence-badge');
+      confEl.textContent = `Model Uyumu: ${confScore}/100`;
+      confEl.className = confScore >= 80
+        ? 'rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-bold text-emerald-300'
+        : confScore >= 65
+          ? 'rounded-full border border-sky-500/40 bg-sky-500/15 px-2.5 py-1 text-[11px] font-bold text-sky-300'
+          : 'rounded-full border border-amber-500/40 bg-amber-500/15 px-2.5 py-1 text-[11px] font-bold text-amber-300';
+
+      document.getElementById('market-set1').textContent = `${fmtPct(pSet1)} / ${fmtPct(1 - pSet1)}`;
+      document.getElementById('market-tb').textContent = fmtPct(mc.tbRate);
+      document.getElementById('market-avg-games').textContent = `${mc.avgGames.toFixed(1)} Oyun`;
+      const midLine = mc.overRates[Math.floor(mc.overRates.length / 2)];
+      document.getElementById('market-ou-label').textContent = `Üst ${midLine.line} Oyun`;
+      document.getElementById('market-ou-val').textContent = fmtPct(midLine.over);
+
+      // Update Calibration Labels
+      document.getElementById('lbl-spw1').textContent = `${state.spw1.toFixed(1)}%`;
+      document.getElementById('lbl-spw2').textContent = `${state.spw2.toFixed(1)}%`;
+      document.getElementById('lbl-blend').textContent = `${state.eloWeight}% / ${100 - state.eloWeight}%`;
+      document.getElementById('lbl-speed').textContent = `${state.courtSpeed >= 0 ? '+' : ''}${state.courtSpeed.toFixed(1)}%`;
+      document.getElementById('lbl-fat1').textContent = `${state.fat1 >= 0 ? '+' : ''}${state.fat1} Elo`;
+      document.getElementById('lbl-fat2').textContent = `${state.fat2 >= 0 ? '+' : ''}${state.fat2} Elo`;
+      document.getElementById('lbl-h2h').textContent = `${state.h2h >= 0 ? '+' : ''}${state.h2h} Elo`;
+      document.getElementById('lbl-formw').textContent = `${state.formWeight}%`;
+
+      // Value Betting & Kelly Criterion
+      renderValueKelly(p1.name, p2.name, p1Prob, p2Prob);
+
+      // OU Table
+      const ouBody = document.getElementById('ou-table-body');
+      ouBody.innerHTML = mc.overRates.map(r => `
+        <tr class="hover:bg-slate-800/30">
+          <td class="py-2 font-bold text-white">${r.line} Oyun</td>
+          <td class="py-2 font-semibold text-emerald-300">${fmtPct(r.over)}</td>
+          <td class="py-2 text-slate-300">${fmtOdds(r.over)}</td>
+          <td class="py-2 font-semibold text-sky-300">${fmtPct(1 - r.over)}</td>
+          <td class="py-2 text-slate-300">${fmtOdds(1 - r.over)}</td>
+        </tr>
+      `).join('');
+
+      // Charts
+      updateCharts(p1, p2, pSetMarkov, mc);
+    }
+
+    function renderValueKelly(name1, name2, p1Prob, p2Prob) {
+      const o1 = Math.max(1.01, Number(state.odds1) || 1.01);
+      const o2 = Math.max(1.01, Number(state.odds2) || 1.01);
+      const bank = Math.max(0, Number(state.bankroll) || 0);
+
+      const imp1 = 1 / o1;
+      const imp2 = 1 / o2;
+      const vig = (imp1 + imp2 - 1) * 100;
+      document.getElementById('vig-badge').textContent = `Marj: ${vig.toFixed(2)}%`;
+
+      const calcSide = (p, o, imp, prefix, name) => {
+        const b = o - 1;
+        const q = 1 - p;
+        const ev = (p * o - 1) * 100;
+        const edge = (p - imp) * 100;
+        const fullKelly = Math.max(0, (b * p - q) / b);
+        const qKelly = fullKelly * 0.25;
+        const stake = bank * qKelly;
+
+        document.getElementById(`${prefix}-name`).textContent = name;
+        const valEl = document.getElementById(`${prefix}-val`);
+        valEl.textContent = `${edge >= 0 ? '+' : ''}${edge.toFixed(1)}% / ${ev >= 0 ? '+' : ''}${ev.toFixed(1)}%`;
+        valEl.className = ev >= 3 ? 'text-emerald-400' : ev > 0 ? 'text-sky-300' : 'text-red-400';
+
+        document.getElementById(`${prefix}-qk`).textContent = qKelly > 0 ? `${(qKelly * 100).toFixed(2)}%` : '0.00%';
+        document.getElementById(`${prefix}-stake`).textContent = stake > 0 ? `${Math.round(stake).toLocaleString('tr-TR')} ₺` : 'PAS GEÇ';
+
+        const sigEl = document.getElementById(`${prefix}-signal`);
+        const cardEl = document.getElementById(`ev-card-${prefix.split('-')[1]}`);
+        if (ev >= 5) {
+          sigEl.textContent = 'GÜÇLÜ DEĞER';
+          sigEl.className = 'rounded-md bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold uppercase text-emerald-300';
+          cardEl.className = 'rounded-xl border border-emerald-500/45 bg-emerald-500/5 p-3 transition';
+        } else if (ev > 0.5) {
+          sigEl.textContent = 'POZİTİF EV';
+          sigEl.className = 'rounded-md bg-sky-500/20 px-2 py-0.5 text-[10px] font-bold uppercase text-sky-300';
+          cardEl.className = 'rounded-xl border border-sky-500/35 bg-sky-500/5 p-3 transition';
+        } else {
+          sigEl.textContent = 'DEĞERSİZ';
+          sigEl.className = 'rounded-md bg-slate-800 px-2 py-0.5 text-[10px] font-bold uppercase text-slate-400';
+          cardEl.className = 'rounded-xl border border-court-border bg-court-panel p-3 transition';
+        }
+      };
+
+      calcSide(p1Prob, o1, imp1, 'ev-p1', name1);
+      calcSide(p2Prob, o2, imp2, 'ev-p2', name2);
+    }
+
+    function updateCharts(p1, p2, pSetMarkov, mc) {
+      Chart.defaults.color = '#94a3b8';
+      Chart.defaults.borderColor = 'rgba(31, 45, 69, 0.7)';
+      Chart.defaults.font.family = 'Inter, sans-serif';
+
+      // 1. Radar Chart
+      const radarData = {
+        labels: ['Genel Elo', 'Sert', 'Toprak', 'Çim', 'Sezon yElo', 'Zirve'],
+        datasets: [
+          {
+            label: p1.name,
+            data: [p1.elo, p1.hElo, p1.cElo, p1.gElo, p1.yElo, p1.peak],
+            backgroundColor: 'rgba(56, 189, 248, 0.2)',
+            borderColor: '#38bdf8',
+            borderWidth: 2,
+            pointRadius: 3
+          },
+          {
+            label: p2.name,
+            data: [p2.elo, p2.hElo, p2.cElo, p2.gElo, p2.yElo, p2.peak],
+            backgroundColor: 'rgba(245, 158, 11, 0.2)',
+            borderColor: '#f59e0b',
+            borderWidth: 2,
+            pointRadius: 3
+          }
+        ]
+      };
+      if (charts.radar) {
+        charts.radar.data = radarData;
+        charts.radar.update();
+      } else {
+        charts.radar = new Chart(document.getElementById('chart-radar'), {
+          type: 'radar',
+          data: radarData,
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+              r: {
+                min: 1650,
+                suggestedMax: 2350,
+                grid: { color: 'rgba(148,163,184,0.12)' },
+                angleLines: { color: 'rgba(148,163,184,0.12)' },
+                ticks: { display: false },
+                pointLabels: { color: '#cbd5e1', font: { size: 11, weight: '600' } }
+              }
+            },
+            plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } } }
+          }
+        });
+      }
+
+      // 2. Exact Set Score Distribution
+      const setsDist = setScoreDistribution(pSetMarkov, state.format);
+      const setsData = {
+        labels: setsDist.map(s => s.label),
+        datasets: [{
+          label: 'Olasılık (%)',
+          data: setsDist.map(s => Number((s.prob * 100).toFixed(1))),
+          backgroundColor: setsDist.map(s => s.p1 ? 'rgba(56, 189, 248, 0.8)' : 'rgba(245, 158, 11, 0.8)'),
+          borderRadius: 6
+        }]
+      };
+      if (charts.sets) {
+        charts.sets.data = setsData;
+        charts.sets.update();
+      } else {
+        charts.sets = new Chart(document.getElementById('chart-sets'), {
+          type: 'bar',
+          data: setsData,
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              y: { beginAtZero: true, max: 65, ticks: { callback: v => v + '%' } }
+            }
+          }
+        });
+      }
+
+      // 3. Monte Carlo Total Games Distribution
+      const gamesData = {
+        labels: mc.bins.map(b => b.label),
+        datasets: [{
+          label: 'Frekans (%)',
+          data: mc.bins.map(b => Number(b.pct.toFixed(1))),
+          backgroundColor: 'rgba(34, 197, 94, 0.72)',
+          borderRadius: 5
+        }]
+      };
+      if (charts.games) {
+        charts.games.data = gamesData;
+        charts.games.update();
+      } else {
+        charts.games = new Chart(document.getElementById('chart-games'), {
+          type: 'bar',
+          data: gamesData,
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              y: { beginAtZero: true, ticks: { callback: v => v + '%' } }
+            }
+          }
+        });
+      }
+    }
+
+    // ==================== LIVE MARKOV TAB ====================
+    function formatPointLabel(pt1, pt2, isTB) {
+      if (isTB) return [String(pt1), String(pt2)];
+      const names = ['0', '15', '30', '40'];
+      if (pt1 >= 3 && pt2 >= 3) {
+        if (pt1 === pt2) return ['40', '40'];
+        return pt1 > pt2 ? ['AD', '40'] : ['40', 'AD'];
+      }
+      return [names[Math.min(3, pt1)], names[Math.min(3, pt2)]];
+    }
+
+    function resetLiveMatch() {
+      state.live = {
+        s1: 0, s2: 0, g1: 0, g2: 0, pt1: 0, pt2: 0, server: 1,
+        finished: false, winner: 0, history: [], probLog: []
+      };
+      const lp = getLiveCurrentProb();
+      state.live.probLog.push({ label: 'Başlangıç', p1: Number((lp * 100).toFixed(1)) });
+      renderLiveUI();
+    }
+
+    function getLiveCurrentProb() {
+      const spw1 = clamp((state.spw1 + state.courtSpeed) / 100, 0.42, 0.84);
+      const spw2 = clamp((state.spw2 + state.courtSpeed) / 100, 0.42, 0.84);
+      return liveMatchWinProb(spw1, spw2, state.live.s1, state.live.s2, state.live.g1, state.live.g2, state.live.pt1, state.live.pt2, state.live.server, state.format);
+    }
+
+    function liveScorePoint(winner) {
+      if (state.live.finished) return;
+      state.live.history.push(JSON.stringify({
+        s1: state.live.s1, s2: state.live.s2, g1: state.live.g1, g2: state.live.g2,
+        pt1: state.live.pt1, pt2: state.live.pt2, server: state.live.server,
+        finished: state.live.finished, winner: state.live.winner
+      }));
+
+      const L = state.live;
+      const isTB = (L.g1 === 6 && L.g2 === 6);
+      const targetSets = Math.ceil(state.format / 2);
+
+      if (winner === 1) L.pt1++; else L.pt2++;
+
+      if (isTB) {
+        if (L.pt1 >= 7 && L.pt1 - L.pt2 >= 2) { L.s1++; L.g1 = 0; L.g2 = 0; L.pt1 = 0; L.pt2 = 0; L.server = 3 - L.server; }
+        else if (L.pt2 >= 7 && L.pt2 - L.pt1 >= 2) { L.s2++; L.g1 = 0; L.g2 = 0; L.pt1 = 0; L.pt2 = 0; L.server = 3 - L.server; }
+        else if ((L.pt1 + L.pt2) % 2 === 1) { L.server = 3 - L.server; }
+      } else {
+        if (L.pt1 >= 4 && L.pt1 - L.pt2 >= 2) { L.g1++; L.pt1 = 0; L.pt2 = 0; L.server = 3 - L.server; }
+        else if (L.pt2 >= 4 && L.pt2 - L.pt1 >= 2) { L.g2++; L.pt1 = 0; L.pt2 = 0; L.server = 3 - L.server; }
+
+        if (L.g1 >= 6 && L.g1 - L.g2 >= 2) { L.s1++; L.g1 = 0; L.g2 = 0; }
+        else if (L.g2 >= 6 && L.g2 - L.g1 >= 2) { L.s2++; L.g1 = 0; L.g2 = 0; }
+      }
+
+      if (L.s1 >= targetSets) { L.finished = true; L.winner = 1; }
+      if (L.s2 >= targetSets) { L.finished = true; L.winner = 2; }
+
+      const p1Prob = getLiveCurrentProb();
+      L.probLog.push({ label: `P${L.probLog.length}`, p1: Number((p1Prob * 100).toFixed(1)) });
+      renderLiveUI();
+    }
+
+    function renderLiveUI() {
+      const p1 = getPlayer(state.p1Id);
+      const p2 = getPlayer(state.p2Id);
+      const L = state.live;
+      const isTB = (L.g1 === 6 && L.g2 === 6);
+      const [ptL1, ptL2] = formatPointLabel(L.pt1, L.pt2, isTB);
+
+      document.getElementById('live-format-lbl').textContent = state.format === 5 ? 'Bo5' : 'Bo3';
+      document.getElementById('live-p1-name').textContent = p1.name;
+      document.getElementById('live-p2-name').textContent = p2.name;
+      document.getElementById('live-s1').textContent = L.s1;
+      document.getElementById('live-s2').textContent = L.s2;
+      document.getElementById('live-g1').textContent = L.g1;
+      document.getElementById('live-g2').textContent = L.g2;
+      document.getElementById('live-pt1').textContent = ptL1;
+      document.getElementById('live-pt2').textContent = ptL2;
+
+      document.getElementById('live-srv-dot-1').className = L.server === 1 ? 'h-2.5 w-2.5 rounded-full bg-lime-400' : 'h-2.5 w-2.5 rounded-full bg-transparent';
+      document.getElementById('live-srv-dot-2').className = L.server === 2 ? 'h-2.5 w-2.5 rounded-full bg-lime-400' : 'h-2.5 w-2.5 rounded-full bg-transparent';
+      document.getElementById('live-server-lbl').textContent = L.server === 1 ? p1.name : p2.name;
+
+      document.getElementById('btn-live-pt1').textContent = `+1 Puan Kazandı: ${p1.name.split(' ').slice(-1)[0]}`;
+      document.getElementById('btn-live-pt2').textContent = `+1 Puan Kazandı: ${p2.name.split(' ').slice(-1)[0]}`;
+      document.getElementById('btn-live-pt1').disabled = L.finished;
+      document.getElementById('btn-live-pt2').disabled = L.finished;
+
+      const statusEl = document.getElementById('live-status-badge');
+      if (L.finished) {
+        statusEl.textContent = `BİTTİ — ${L.winner === 1 ? p1.name : p2.name} KAZANDI`;
+        statusEl.className = 'rounded-full bg-amber-500/20 px-2.5 py-0.5 text-amber-300';
+      } else {
+        statusEl.textContent = isTB ? 'TIEBREAK' : 'DEVAM EDİYOR';
+        statusEl.className = 'rounded-full bg-emerald-500/20 px-2 py-0.5 text-emerald-300';
+      }
+
+      const p1Prob = getLiveCurrentProb();
+      document.getElementById('live-prob-p1').textContent = fmtPct(p1Prob);
+      document.getElementById('live-prob-p2').textContent = fmtPct(1 - p1Prob);
+      document.getElementById('live-fair-p1').textContent = fmtOdds(p1Prob);
+      document.getElementById('live-fair-p2').textContent = fmtOdds(1 - p1Prob);
+
+      // Leverage calculation (how much probability swings on this next point)
+      if (!L.finished) {
+        const spw1 = clamp((state.spw1 + state.courtSpeed) / 100, 0.42, 0.84);
+        const spw2 = clamp((state.spw2 + state.courtSpeed) / 100, 0.42, 0.84);
+        const pIf1 = liveMatchWinProb(spw1, spw2, L.s1, L.s2, L.g1, L.g2, L.pt1 + 1, L.pt2, L.server, state.format);
+        const pIf2 = liveMatchWinProb(spw1, spw2, L.s1, L.s2, L.g1, L.g2, L.pt1, L.pt2 + 1, L.server, state.format);
+        const swing = Math.abs(pIf1 - pIf2) * 100;
+        document.getElementById('live-leverage-text').textContent = `Bu puanın önem katsayısı (Olasılık salınımı): ${swing.toFixed(1)} puan`;
+      } else {
+        document.getElementById('live-leverage-text').textContent = 'Maç tamamlandı. Yeni simülasyon için Sıfırla butonuna basın.';
+      }
+
+      // Live Chart
+      const liveData = {
+        labels: L.probLog.map(x => x.label),
+        datasets: [{
+          label: `${p1.name} Kazanma %`,
+          data: L.probLog.map(x => x.p1),
+          borderColor: '#38bdf8',
+          backgroundColor: 'rgba(56, 189, 248, 0.14)',
+          borderWidth: 2.5,
+          fill: true,
+          tension: 0.25,
+          pointRadius: 3
+        }]
+      };
+      if (charts.live) {
+        charts.live.data = liveData;
+        charts.live.update();
+      } else {
+        charts.live = new Chart(document.getElementById('chart-live'), {
+          type: 'line',
+          data: liveData,
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: { y: { min: 0, max: 100, ticks: { callback: v => v + '%' } } },
+            plugins: { legend: { position: 'bottom' } }
+          }
+        });
+      }
+    }
+
+    // ==================== ELO RADAR TAB ====================
+    function renderPlayersTable() {
+      const q = state.radarQuery.trim().toLowerCase();
+      let list = PLAYERS.filter(p => {
+        if (state.radarTour !== 'ALL' && p.tour !== state.radarTour) return false;
+        if (q && !p.name.toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      list.sort((a, b) => {
+        const key = state.radarSort;
+        if (key === 'rank') return (a.rank - b.rank) * (-state.radarDir);
+        return (a[key] - b[key]) * state.radarDir;
+      });
+
+      const body = document.getElementById('players-table-body');
+      body.innerHTML = list.map(p => `
+        <tr class="hover:bg-slate-800/40">
+          <td class="py-2.5"><span class="rounded px-1.5 py-0.5 text-[10px] font-bold ${p.tour === 'ATP' ? 'bg-sky-500/15 text-sky-300' : 'bg-pink-500/15 text-pink-300'}">${p.tour}</span></td>
+          <td class="py-2.5 font-semibold text-white">${p.name} <span class="text-[10px] text-slate-500">${p.age}y • ${p.rec}</span></td>
+          <td class="py-2.5 text-slate-300">#${p.rank}</td>
+          <td class="py-2.5 font-bold text-white">${p.elo.toFixed(1)}</td>
+          <td class="py-2.5 text-sky-300">${p.hElo.toFixed(1)}</td>
+          <td class="py-2.5 text-amber-300">${p.cElo.toFixed(1)}</td>
+          <td class="py-2.5 text-emerald-300">${p.gElo.toFixed(1)}</td>
+          <td class="py-2.5 text-slate-200">${p.yElo.toFixed(1)}</td>
+          <td class="py-2.5 text-slate-400">${p.peak.toFixed(0)}</td>
+          <td class="py-2.5 text-right whitespace-nowrap">
+            <button type="button" data-pick="1" data-pid="${p.id}" class="pick-btn rounded border border-sky-500/40 bg-sky-500/10 px-2 py-0.5 text-[10px] font-bold text-sky-300 hover:bg-sky-500/25">O1</button>
+            <button type="button" data-pick="2" data-pid="${p.id}" class="pick-btn ml-1 rounded border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold text-amber-300 hover:bg-amber-500/25">O2</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    // ==================== TRACKER TAB ====================
+    function persistTracker() {
+      try { localStorage.setItem('acequant_tracker_v1', JSON.stringify(state.tracker)); } catch (e) {}
+      document.getElementById('tracker-count-badge').textContent = state.tracker.length;
+    }
+
+    function addTrackerEntry(side) {
+      if (!state.lastPrediction) return;
+      const lp = state.lastPrediction;
+      const prob = side === 1 ? lp.p1Prob : lp.p2Prob;
+      const odds = Math.max(1.01, Number(side === 1 ? state.odds1 : state.odds2) || 1.01);
+      const ev = (prob * odds - 1) * 100;
+      const b = odds - 1;
+      const qKelly = Math.max(0, (b * prob - (1 - prob)) / b) * 0.25;
+      const stake = Math.max(100, Math.round(state.bankroll * qKelly));
+
+      state.tracker.unshift({
+        id: 't-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+        date: new Date().toLocaleDateString('tr-TR'),
+        tour: state.tour,
+        match: `${lp.p1.name} vs ${lp.p2.name}`,
+        pick: side === 1 ? lp.p1.name : lp.p2.name,
+        prob: Number((prob * 100).toFixed(1)),
+        odds,
+        ev: Number(ev.toFixed(1)),
+        stake,
+        closing: '',
+        status: 'pending' // pending | win | loss | void
+      });
+      persistTracker();
+      renderTracker();
+      bindOddsApiEvents();
+      showToast(`${side === 1 ? lp.p1.name : lp.p2.name} tahmini deftere eklendi!`);
+    }
+
+    function renderTracker() {
+      persistTracker();
+      const body = document.getElementById('tracker-body');
+      const empty = document.getElementById('tracker-empty');
+      if (state.tracker.length === 0) {
+        body.innerHTML = '';
+        empty.classList.remove('hidden');
+      } else {
+        empty.classList.add('hidden');
+        body.innerHTML = state.tracker.map(t => {
+          const clv = (t.closing && Number(t.closing) > 1.01)
+            ? (((t.odds / Number(t.closing)) - 1) * 100).toFixed(1) + '%'
+            : '-';
+          return `
+            <tr class="hover:bg-slate-800/35">
+              <td class="py-2.5 text-slate-400">${t.date}<br/><span class="text-[10px] font-bold text-slate-500">${t.tour}</span></td>
+              <td class="py-2.5 text-slate-200">${t.match}</td>
+              <td class="py-2.5 font-bold text-white">${t.pick}</td>
+              <td class="py-2.5 text-sky-300">${t.prob}%</td>
+              <td class="py-2.5 font-semibold text-white">${Number(t.odds).toFixed(2)}</td>
+              <td class="py-2.5 font-semibold ${t.ev >= 0 ? 'text-emerald-400' : 'text-red-400'}">${t.ev >= 0 ? '+' : ''}${t.ev}%</td>
+              <td class="py-2.5 text-slate-200">${Number(t.stake).toLocaleString('tr-TR')} ₺</td>
+              <td class="py-2.5">
+                <input type="number" step="0.01" min="1.01" data-clv-id="${t.id}" value="${t.closing}" placeholder="Oran" class="w-16 rounded border border-court-border bg-court-dark px-1.5 py-1 text-[11px] text-white" />
+                <span class="ml-1 text-[10px] text-slate-400">${clv}</span>
+              </td>
+              <td class="py-2.5">
+                <select data-status-id="${t.id}" class="rounded border border-court-border bg-court-dark px-2 py-1 text-[11px] font-semibold ${t.status === 'win' ? 'text-emerald-400' : t.status === 'loss' ? 'text-red-400' : 'text-slate-300'}">
+                  <option value="pending" ${t.status === 'pending' ? 'selected' : ''}>Beklemede</option>
+                  <option value="win" ${t.status === 'win' ? 'selected' : ''}>Kazandı</option>
+                  <option value="loss" ${t.status === 'loss' ? 'selected' : ''}>Kaybetti</option>
+                  <option value="void" ${t.status === 'void' ? 'selected' : ''}>İade</option>
+                </select>
+              </td>
+              <td class="py-2.5 text-right">
+                <button type="button" data-del-id="${t.id}" class="text-slate-500 hover:text-red-400" title="Sil">✕</button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      // KPIs
+      const settled = state.tracker.filter(t => t.status === 'win' || t.status === 'loss');
+      const wins = settled.filter(t => t.status === 'win').length;
+      const totalStaked = settled.reduce((acc, t) => acc + Number(t.stake), 0);
+      const netPnl = settled.reduce((acc, t) => acc + (t.status === 'win' ? Number(t.stake) * (Number(t.odds) - 1) : -Number(t.stake)), 0);
+      const avgEv = state.tracker.length ? state.tracker.reduce((a, t) => a + Number(t.ev), 0) / state.tracker.length : null;
+
+      document.getElementById('kpi-total').textContent = state.tracker.length;
+      document.getElementById('kpi-hitrate').textContent = settled.length ? `${((wins / settled.length) * 100).toFixed(1)}%` : '-%';
+      document.getElementById('kpi-avgev').textContent = avgEv !== null ? `${avgEv >= 0 ? '+' : ''}${avgEv.toFixed(1)}%` : '-%';
+      const pnlEl = document.getElementById('kpi-pnl');
+      pnlEl.textContent = `${netPnl >= 0 ? '+' : ''}${Math.round(netPnl).toLocaleString('tr-TR')} ₺`;
+      pnlEl.className = `mt-1 tabular-nums text-2xl font-extrabold ${netPnl > 0 ? 'text-emerald-400' : netPnl < 0 ? 'text-red-400' : 'text-white'}`;
+      document.getElementById('kpi-roi').textContent = totalStaked > 0 ? `${((netPnl / totalStaked) * 100).toFixed(1)}%` : '-%';
+    }
+
+    // ==================== TAB SWITCHING ====================
+    function switchTab(tabName) {
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.tab === tabName);
+      });
+      ['predictor', 'live', 'players', 'oddsapi', 'tracker'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tabName);
+      });
+      if (tabName === 'live') renderLiveUI();
+      if (tabName === 'players') renderPlayersTable();
+      if (tabName === 'tracker') renderTracker();
+    }
+
+    // ==================== EVENT WIRING ====================
+    function bindEvents() {
+      // Tabs
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+
+      // Tour buttons
+      document.querySelectorAll('.tour-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.tour = btn.dataset.tour;
+          document.querySelectorAll('.tour-btn').forEach(b => {
+            b.className = b === btn
+              ? 'tour-btn rounded-md bg-emerald-500/20 px-3 py-1.5 text-xs font-bold text-emerald-300 transition'
+              : 'tour-btn rounded-md px-3 py-1.5 text-xs font-bold text-slate-400 transition hover:text-white';
+          });
+          populatePlayerSelects();
+          syncSPWDefaults();
+          computeAndRender(true);
+        });
+      });
+
+      // Format buttons
+      document.querySelectorAll('.format-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.format = Number(btn.dataset.format);
+          document.querySelectorAll('.format-btn').forEach(b => {
+            b.className = b === btn
+              ? 'format-btn rounded-md bg-emerald-500/20 px-3 py-1.5 text-xs font-bold text-emerald-300 transition'
+              : 'format-btn rounded-md px-3 py-1.5 text-xs font-bold text-slate-400 transition hover:text-white';
+          });
+          computeAndRender(true);
+          renderLiveUI();
+        });
+      });
+
+      // Surface buttons
+      document.querySelectorAll('.pill-surface').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.surface = btn.dataset.surface;
+          document.querySelectorAll('.pill-surface').forEach(b => {
+            b.className = 'pill-surface rounded-lg border border-court-border bg-court-dark px-3 py-1.5 text-xs font-bold text-slate-400 transition';
+          });
+          btn.classList.remove('text-slate-400');
+          btn.classList.add(`active-${state.surface}`);
+          populatePlayerSelects();
+          syncSPWDefaults();
+          computeAndRender(true);
+        });
+      });
+
+      // Player selects
+      document.getElementById('select-p1').addEventListener('change', e => {
+        state.p1Id = e.target.value;
+        syncSPWDefaults();
+        computeAndRender(true);
+        resetLiveMatch();
+      });
+      document.getElementById('select-p2').addEventListener('change', e => {
+        state.p2Id = e.target.value;
+        syncSPWDefaults();
+        computeAndRender(true);
+        resetLiveMatch();
+      });
+
+      document.getElementById('btn-swap-players').addEventListener('click', () => {
+        [state.p1Id, state.p2Id] = [state.p2Id, state.p1Id];
+        [state.spw1, state.spw2] = [state.spw2, state.spw1];
+        [state.odds1, state.odds2] = [state.odds2, state.odds1];
+        [state.fat1, state.fat2] = [state.fat2, state.fat1];
+        state.h2h = -state.h2h;
+        document.getElementById('select-p1').value = state.p1Id;
+        document.getElementById('select-p2').value = state.p2Id;
+        document.getElementById('rng-spw1').value = state.spw1;
+        document.getElementById('rng-spw2').value = state.spw2;
+        document.getElementById('odds-p1').value = state.odds1;
+        document.getElementById('odds-p2').value = state.odds2;
+        document.getElementById('rng-fat1').value = state.fat1;
+        document.getElementById('rng-fat2').value = state.fat2;
+        document.getElementById('rng-h2h').value = state.h2h;
+        computeAndRender(true);
+        resetLiveMatch();
+      });
+
+      document.getElementById('btn-preset-match').addEventListener('click', () => {
+        if (state.tour === 'ATP') {
+          state.p1Id = 'atp-sinner';
+          state.p2Id = 'atp-alcaraz';
+          state.odds1 = 1.62;
+          state.odds2 = 2.35;
+        } else {
+          state.p1Id = 'wta-rybakina';
+          state.p2Id = 'wta-sabalenka';
+          state.odds1 = 1.85;
+          state.odds2 = 1.98;
+        }
+        document.getElementById('select-p1').value = state.p1Id;
+        document.getElementById('select-p2').value = state.p2Id;
+        document.getElementById('odds-p1').value = state.odds1;
+        document.getElementById('odds-p2').value = state.odds2;
+        syncSPWDefaults();
+        computeAndRender(true);
+        resetLiveMatch();
+        showToast('Öne çıkan derbi eşleşmesi yüklendi!');
+      });
+
+      // Odds & Bankroll inputs
+      ['odds-p1', 'odds-p2', 'bankroll'].forEach(id => {
+        document.getElementById(id).addEventListener('input', e => {
+          if (id === 'odds-p1') state.odds1 = Number(e.target.value);
+          if (id === 'odds-p2') state.odds2 = Number(e.target.value);
+          if (id === 'bankroll') state.bankroll = Number(e.target.value);
+          if (state.lastPrediction) {
+            renderValueKelly(state.lastPrediction.p1.name, state.lastPrediction.p2.name, state.lastPrediction.p1Prob, state.lastPrediction.p2Prob);
+          }
+        });
+      });
+
+      // Sliders
+      const sliderMap = [
+        ['rng-spw1', 'spw1', true], ['rng-spw2', 'spw2', true],
+        ['rng-blend', 'eloWeight', false], ['rng-speed', 'courtSpeed', true],
+        ['rng-fat1', 'fat1', false], ['rng-fat2', 'fat2', false],
+        ['rng-h2h', 'h2h', false], ['rng-formw', 'formWeight', false]
+      ];
+      sliderMap.forEach(([id, key, rerun]) => {
+        document.getElementById(id).addEventListener('input', e => {
+          state[key] = Number(e.target.value);
+          computeAndRender(rerun);
+        });
+      });
+
+      document.getElementById('btn-reset-params').addEventListener('click', () => {
+        state.eloWeight = 55; state.courtSpeed = 0; state.fat1 = 0; state.fat2 = 0; state.h2h = 0; state.formWeight = 20;
+        syncSPWDefaults();
+        document.getElementById('rng-blend').value = 55;
+        document.getElementById('rng-speed').value = 0;
+        document.getElementById('rng-fat1').value = 0;
+        document.getElementById('rng-fat2').value = 0;
+        document.getElementById('rng-h2h').value = 0;
+        document.getElementById('rng-formw').value = 20;
+        computeAndRender(true);
+        showToast('Parametreler varsayılana sıfırlandı.');
+      });
+
+      document.getElementById('btn-rerun-mc').addEventListener('click', () => {
+        computeAndRender(true);
+        showToast('2.000 Monte Carlo maç simülasyonu yenilendi.');
+      });
+
+      // Save to Tracker
+      document.getElementById('btn-save-p1').addEventListener('click', () => addTrackerEntry(1));
+      document.getElementById('btn-save-p2').addEventListener('click', () => addTrackerEntry(2));
+
+      // Live controls
+      document.getElementById('btn-live-pt1').addEventListener('click', () => liveScorePoint(1));
+      document.getElementById('btn-live-pt2').addEventListener('click', () => liveScorePoint(2));
+      document.getElementById('live-reset').addEventListener('click', () => { resetLiveMatch(); showToast('Canlı skor sıfırlandı.'); });
+      document.getElementById('live-toggle-server').addEventListener('click', () => {
+        state.live.server = 3 - state.live.server;
+        renderLiveUI();
+      });
+      document.getElementById('live-undo').addEventListener('click', () => {
+        if (!state.live.history.length) return;
+        const prev = JSON.parse(state.live.history.pop());
+        Object.assign(state.live, prev);
+        if (state.live.probLog.length > 1) state.live.probLog.pop();
+        renderLiveUI();
+      });
+
+      // Radar controls
+      document.querySelectorAll('.rtour-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.radarTour = btn.dataset.rtour;
+          document.querySelectorAll('.rtour-btn').forEach(b => {
+            b.className = b === btn
+              ? 'rtour-btn rounded-md bg-emerald-500/20 px-2.5 py-1 text-xs font-bold text-emerald-300'
+              : 'rtour-btn rounded-md px-2.5 py-1 text-xs font-bold text-slate-400';
+          });
+          renderPlayersTable();
+        });
+      });
+
+      document.getElementById('player-search').addEventListener('input', e => {
+        state.radarQuery = e.target.value;
+        renderPlayersTable();
+      });
+
+      document.querySelectorAll('[data-sort]').forEach(th => {
+        th.addEventListener('click', () => {
+          const s = th.dataset.sort;
+          if (state.radarSort === s) state.radarDir *= -1;
+          else { state.radarSort = s; state.radarDir = -1; }
+          renderPlayersTable();
+        });
+      });
+
+      document.getElementById('players-table-body').addEventListener('click', e => {
+        const btn = e.target.closest('.pick-btn');
+        if (!btn) return;
+        const pid = btn.dataset.pid;
+        const slot = Number(btn.dataset.pick);
+        const p = getPlayer(pid);
+        if (state.tour !== p.tour) {
+          state.tour = p.tour;
+          document.querySelectorAll('.tour-btn').forEach(b => {
+            b.className = b.dataset.tour === p.tour
+              ? 'tour-btn rounded-md bg-emerald-500/20 px-3 py-1.5 text-xs font-bold text-emerald-300 transition'
+              : 'tour-btn rounded-md px-3 py-1.5 text-xs font-bold text-slate-400 transition hover:text-white';
+          });
+        }
+        if (slot === 1) state.p1Id = pid; else state.p2Id = pid;
+        populatePlayerSelects();
+        syncSPWDefaults();
+        computeAndRender(true);
+        resetLiveMatch();
+        switchTab('predictor');
+        showToast(`${p.name} → Oyuncu ${slot} olarak eklendi.`);
+      });
+
+      // Tracker delegates
+      document.getElementById('tracker-body').addEventListener('change', e => {
+        const sid = e.target.dataset.statusId;
+        const cid = e.target.dataset.clvId;
+        if (sid) {
+          const item = state.tracker.find(x => x.id === sid);
+          if (item) { item.status = e.target.value; renderTracker(); }
+        }
+        if (cid) {
+          const item = state.tracker.find(x => x.id === cid);
+          if (item) { item.closing = e.target.value; renderTracker(); }
+        }
+      });
+
+      document.getElementById('tracker-body').addEventListener('click', e => {
+        const did = e.target.dataset.delId;
+        if (!did) return;
+        state.tracker = state.tracker.filter(x => x.id !== did);
+        renderTracker();
+      });
+
+      document.getElementById('btn-clear-tracker').addEventListener('click', () => {
+        if (!state.tracker.length) return;
+        state.tracker = [];
+        renderTracker();
+        showToast('Tahmin defteri temizlendi.');
+      });
+
+      document.getElementById('btn-export-csv').addEventListener('click', () => {
+        if (!state.tracker.length) { showToast('Dışa aktarılacak kayıt yok.', true); return; }
+        const headers = ['Tarih', 'Tur', 'Maç', 'Seçim', 'Model %', 'Oran', 'EV %', 'Tutar (TL)', 'Kapanış Oranı', 'Durum'];
+        const rows = state.tracker.map(t => [t.date, t.tour, `"${t.match}"`, `"${t.pick}"`, t.prob, t.odds, t.ev, t.stake, t.closing || '', t.status]);
+        const csv = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+        const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = 'acequant_tahmin_defteri.csv'; a.click();
+        URL.revokeObjectURL(url);
+        showToast('CSV dosyası indirildi.');
+      });
+    }
+
+    // ==================== THE ODDS API v4 INTEGRATION ====================
+    const oddsApiState = {
+      key: '',
+      region: 'eu',
+      sports: [],
+      matches: []
+    };
+
+    try {
+      oddsApiState.key = localStorage.getItem('acequant_oddsapi_key') || '';
+      oddsApiState.region = localStorage.getItem('acequant_oddsapi_region') || 'eu';
+    } catch (e) {}
+
+    function setOddsApiStatus(text, type = 'neutral') {
+      const pill = document.getElementById('oddsapi-status-pill');
+      pill.textContent = text;
+      if (type === 'ok') pill.className = 'rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-bold text-emerald-300';
+      else if (type === 'err') pill.className = 'rounded-full border border-red-500/40 bg-red-500/15 px-2.5 py-0.5 text-[10px] font-bold text-red-300';
+      else if (type === 'loading') pill.className = 'rounded-full border border-sky-500/40 bg-sky-500/15 px-2.5 py-0.5 text-[10px] font-bold text-sky-300';
+      else pill.className = 'rounded-full border border-slate-600 bg-slate-800 px-2.5 py-0.5 text-[10px] font-bold text-slate-300';
+    }
+
+    function showOddsApiError(msg) {
+      const el = document.getElementById('oddsapi-error');
+      if (!msg) { el.classList.add('hidden'); el.textContent = ''; return; }
+      el.textContent = msg;
+      el.classList.remove('hidden');
+    }
+
+    function updateQuotaHeaders(res) {
+      const rem = res.headers.get('x-requests-remaining');
+      if (rem !== null) {
+        document.getElementById('oddsapi-quota-box').classList.remove('hidden');
+        document.getElementById('oddsapi-quota-val').textContent = rem;
+      }
+    }
+
+    function normalizeName(str) {
+      return (str || '')
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z\s]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function matchPlayerFromDb(apiName, tourHint = null) {
+      const target = normalizeName(apiName);
+      if (!target) return null;
+      const parts = target.split(' ');
+      const last = parts[parts.length - 1];
+      const pool = tourHint ? PLAYERS.filter(p => p.tour === tourHint) : PLAYERS;
+      // 1. exact normalized match
+      let found = pool.find(p => normalizeName(p.name) === target);
+      if (found) return found;
+      // 2. last name + first initial
+      if (parts.length >= 2) {
+        const fi = parts[0][0];
+        found = pool.find(p => {
+          const pp = normalizeName(p.name).split(' ');
+          return pp[pp.length - 1] === last && pp[0][0] === fi;
+        });
+        if (found) return found;
+      }
+      // 3. unique last name match
+      const lastMatches = pool.filter(p => {
+        const pp = normalizeName(p.name).split(' ');
+        return pp[pp.length - 1] === last;
+      });
+      return lastMatches.length === 1 ? lastMatches[0] : null;
+    }
+
+    async function loadOddsApiSports() {
+      const key = document.getElementById('oddsapi-key').value.trim();
+      const region = document.getElementById('oddsapi-region').value;
+      if (!key) {
+        showOddsApiError('Lütfen geçerli bir The Odds API anahtarı girin.');
+        return;
+      }
+      oddsApiState.key = key;
+      oddsApiState.region = region;
+      try {
+        localStorage.setItem('acequant_oddsapi_key', key);
+        localStorage.setItem('acequant_oddsapi_region', region);
+      } catch (e) {}
+
+      showOddsApiError('');
+      setOddsApiStatus('Taranıyor...', 'loading');
+      try {
+        const url = `https://api.the-odds-api.com/v4/sports/?apiKey=${encodeURIComponent(key)}`;
+        const res = await fetch(url);
+        updateQuotaHeaders(res);
+        if (!res.ok) {
+          let errText = `HTTP ${res.status}`;
+          try { const d = await res.json(); if (d.message) errText += `: ${d.message}`; } catch (_) {}
+          throw new Error(errText);
+        }
+        const data = await res.json();
+        const tennis = (Array.isArray(data) ? data : []).filter(x => x.key && x.key.startsWith('tennis_') && x.active);
+        oddsApiState.sports = tennis;
+
+        const sel = document.getElementById('oddsapi-sport');
+        sel.innerHTML = '';
+        if (tennis.length === 0) {
+          sel.add(new Option('Şu an aktif ATP/WTA turnuvası bulunamadı (sezon dışı olabilir)', ''));
+          setOddsApiStatus('Bağlı (0 Aktif)', 'ok');
+          showToast('API bağlandı; şu an aktif tenis turnuvası yok.');
+          return;
+        }
+        tennis.forEach(s => {
+          sel.add(new Option(`${s.title} (${s.key})`, s.key));
+        });
+        setOddsApiStatus(`Bağlı (${tennis.length} Turnuva)`, 'ok');
+        showToast(`${tennis.length} aktif tenis turnuvası bulundu!`);
+      } catch (err) {
+        setOddsApiStatus('Hata', 'err');
+        showOddsApiError(`Bağlantı hatası: ${err.message}`);
+      }
+    }
+
+    async function fetchOddsApiMatches() {
+      const key = document.getElementById('oddsapi-key').value.trim() || oddsApiState.key;
+      const sport = document.getElementById('oddsapi-sport').value;
+      const region = document.getElementById('oddsapi-region').value;
+      if (!key) { showOddsApiError('Önce API anahtarınızı girin.'); return; }
+      if (!sport) { showOddsApiError('Lütfen listeden aktif bir tenis turnuvası seçin.'); return; }
+
+      oddsApiState.region = region;
+      try { localStorage.setItem('acequant_oddsapi_region', region); } catch (e) {}
+
+      showOddsApiError('');
+      setOddsApiStatus('Oranlar çekiliyor...', 'loading');
+      try {
+        const url = `https://api.the-odds-api.com/v4/sports/${encodeURIComponent(sport)}/odds/?apiKey=${encodeURIComponent(key)}&regions=${encodeURIComponent(region)}&markets=h2h&oddsFormat=decimal`;
+        const res = await fetch(url);
+        updateQuotaHeaders(res);
+        if (!res.ok) {
+          let errText = `HTTP ${res.status}`;
+          try { const d = await res.json(); if (d.message) errText += `: ${d.message}`; } catch (_) {}
+          throw new Error(errText);
+        }
+        const events = await res.json();
+        oddsApiState.matches = Array.isArray(events) ? events : [];
+        renderOddsApiTable(sport);
+        setOddsApiStatus(`Güncel (${oddsApiState.matches.length} Maç)`, 'ok');
+        showToast(`${oddsApiState.matches.length} maç ve canlı oranlar yüklendi!`);
+      } catch (err) {
+        setOddsApiStatus('Hata', 'err');
+        showOddsApiError(`Oran çekme hatası: ${err.message}`);
+      }
+    }
+
+    function renderOddsApiTable(sportKey) {
+      const body = document.getElementById('oddsapi-body');
+      const empty = document.getElementById('oddsapi-empty');
+      document.getElementById('oddsapi-match-count').textContent = `${oddsApiState.matches.length} Maç`;
+
+      if (!oddsApiState.matches.length) {
+        body.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+
+      const tourHint = sportKey.includes('_wta_') ? 'WTA' : (sportKey.includes('_atp_') ? 'ATP' : null);
+      const surfaceGuess = sportKey.includes('french') || sportKey.includes('monte_carlo') || sportKey.includes('madrid') || sportKey.includes('italian') || sportKey.includes('barcelona') || sportKey.includes('hamburg') || sportKey.includes('munich') || sportKey.includes('stuttgart') || sportKey.includes('strasbourg') || sportKey.includes('charleston')
+        ? 'clay'
+        : (sportKey.includes('wimbledon') || sportKey.includes('halle') || sportKey.includes('queens') || sportKey.includes('bad_homburg') || sportKey.includes('german'))
+          ? 'grass'
+          : 'hard';
+
+      body.innerHTML = oddsApiState.matches.map((ev, idx) => {
+        const name1 = ev.home_team || '';
+        const name2 = ev.away_team || '';
+        const dt = ev.commence_time ? new Date(ev.commence_time).toLocaleString('tr-TR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '-';
+
+        // Find best decimal H2H odds across bookmakers
+        let best1 = 0, best1Book = '-', best2 = 0, best2Book = '-';
+        (ev.bookmakers || []).forEach(bm => {
+          const m = (bm.markets || []).find(x => x.key === 'h2h');
+          if (!m || !m.outcomes) return;
+          m.outcomes.forEach(o => {
+            if (o.name === name1 && o.price > best1) { best1 = o.price; best1Book = bm.title; }
+            if (o.name === name2 && o.price > best2) { best2 = o.price; best2Book = bm.title; }
+          });
+        });
+
+        const mp1 = matchPlayerFromDb(name1, tourHint);
+        const mp2 = matchPlayerFromDb(name2, tourHint);
+        let matchBadge = '<span class="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-400">Kısmi</span>';
+        let modelCol = '-';
+        let evCol = '-';
+        let loadBtn = '<span class="text-[10px] text-slate-500">Elo dışı</span>';
+
+        if (mp1 && mp2) {
+          const e1 = getSurfaceElo(mp1, surfaceGuess);
+          const e2 = getSurfaceElo(mp2, surfaceGuess);
+          const p1 = 1 / (1 + Math.pow(10, -(e1 - e2) / 400));
+          const p2 = 1 - p1;
+          const ev1 = best1 > 1 ? (p1 * best1 - 1) * 100 : -99;
+          const ev2 = best2 > 1 ? (p2 * best2 - 1) * 100 : -99;
+          const maxEv = Math.max(ev1, ev2);
+          const evSide = ev1 >= ev2 ? 'O1' : 'O2';
+          matchBadge = '<span class="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300">Tam</span>';
+          modelCol = `<span class="text-sky-300">${fmtPct(p1)}</span> / <span class="text-amber-300">${fmtPct(p2)}</span>`;
+          evCol = `<span class="font-bold ${maxEv >= 3 ? 'text-emerald-400' : maxEv > 0 ? 'text-sky-300' : 'text-slate-400'}">${maxEv > -90 ? `${evSide} ${maxEv >= 0 ? '+' : ''}${maxEv.toFixed(1)}%` : '-'}</span>`;
+          loadBtn = `<button type="button" data-api-idx="${idx}" data-p1="${mp1.id}" data-p2="${mp2.id}" data-o1="${best1 ? best1.toFixed(2) : ''}" data-o2="${best2 ? best2.toFixed(2) : ''}" data-surf="${surfaceGuess}" class="oddsapi-load-btn rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-bold text-emerald-300 hover:bg-emerald-500/25">Analize Aktar</button>`;
+        }
+
+        return `
+          <tr class="hover:bg-slate-800/40">
+            <td class="py-2.5 text-slate-400 whitespace-nowrap">${dt}</td>
+            <td class="py-2.5">
+              <div class="font-semibold text-white">${name1} <span class="text-sky-300">${best1 ? best1.toFixed(2) : '-'}</span></div>
+              <div class="text-slate-300">${name2} <span class="text-amber-300">${best2 ? best2.toFixed(2) : '-'}</span></div>
+            </td>
+            <td class="py-2.5 text-[11px] text-slate-400">
+              <div>${best1Book}</div>
+              <div>${best2Book}</div>
+            </td>
+            <td class="py-2.5">${matchBadge}</td>
+            <td class="py-2.5">${modelCol}</td>
+            <td class="py-2.5">${evCol}</td>
+            <td class="py-2.5 text-right whitespace-nowrap">${loadBtn}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function bindOddsApiEvents() {
+      const keyInput = document.getElementById('oddsapi-key');
+      const regSelect = document.getElementById('oddsapi-region');
+      if (oddsApiState.key) {
+        keyInput.value = oddsApiState.key;
+        setOddsApiStatus('Anahtar Kayıtlı', 'neutral');
+      }
+      if (oddsApiState.region) regSelect.value = oddsApiState.region;
+
+      document.getElementById('oddsapi-toggle-key').addEventListener('click', () => {
+        keyInput.type = keyInput.type === 'password' ? 'text' : 'password';
+      });
+      document.getElementById('oddsapi-btn-save').addEventListener('click', loadOddsApiSports);
+      document.getElementById('oddsapi-btn-fetch').addEventListener('click', fetchOddsApiMatches);
+      document.getElementById('oddsapi-btn-clear').addEventListener('click', () => {
+        oddsApiState.key = '';
+        oddsApiState.sports = [];
+        oddsApiState.matches = [];
+        keyInput.value = '';
+        try { localStorage.removeItem('acequant_oddsapi_key'); } catch (e) {}
+        document.getElementById('oddsapi-sport').innerHTML = '<option value="">Önce API anahtarı girip "Turnuvaları Tara"ya tıklayın...</option>';
+        document.getElementById('oddsapi-body').innerHTML = '';
+        document.getElementById('oddsapi-empty').classList.remove('hidden');
+        document.getElementById('oddsapi-match-count').textContent = '0 Maç';
+        document.getElementById('oddsapi-quota-box').classList.add('hidden');
+        showOddsApiError('');
+        setOddsApiStatus('Bağlı Değil', 'neutral');
+        showToast('API anahtarı temizlendi.');
+      });
+
+      document.getElementById('oddsapi-body').addEventListener('click', e => {
+        const btn = e.target.closest('.oddsapi-load-btn');
+        if (!btn) return;
+        const p1 = getPlayer(btn.dataset.p1);
+        const p2 = getPlayer(btn.dataset.p2);
+        state.tour = p1.tour;
+        state.p1Id = p1.id;
+        state.p2Id = p2.id;
+        if (btn.dataset.surf) {
+          state.surface = btn.dataset.surf;
+          document.querySelectorAll('.pill-surface').forEach(b => {
+            b.className = 'pill-surface rounded-lg border border-court-border bg-court-dark px-3 py-1.5 text-xs font-bold text-slate-400 transition';
+            if (b.dataset.surface === state.surface) {
+              b.classList.remove('text-slate-400');
+              b.classList.add(`active-${state.surface}`);
+            }
+          });
+        }
+        document.querySelectorAll('.tour-btn').forEach(b => {
+          b.className = b.dataset.tour === state.tour
+            ? 'tour-btn rounded-md bg-emerald-500/20 px-3 py-1.5 text-xs font-bold text-emerald-300 transition'
+            : 'tour-btn rounded-md px-3 py-1.5 text-xs font-bold text-slate-400 transition hover:text-white';
+        });
+        if (btn.dataset.o1) { state.odds1 = Number(btn.dataset.o1); document.getElementById('odds-p1').value = state.odds1; }
+        if (btn.dataset.o2) { state.odds2 = Number(btn.dataset.o2); document.getElementById('odds-p2').value = state.odds2; }
+        populatePlayerSelects();
+        syncSPWDefaults();
+        computeAndRender(true);
+        resetLiveMatch();
+        switchTab('predictor');
+        showToast(`${p1.name} vs ${p2.name} canlı oranlarla aktarıldı!`);
+      });
+    }
+
+    // ==================== INIT ====================
+    window.addEventListener('DOMContentLoaded', () => {
+      populatePlayerSelects();
+      syncSPWDefaults();
+      bindEvents();
+      computeAndRender(true);
+      resetLiveMatch();
+      renderPlayersTable();
+      renderTracker();
+    });
+  </script>
+</body>
+</html>

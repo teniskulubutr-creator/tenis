@@ -1516,7 +1516,6 @@
       });
       persistTracker();
       renderTracker();
-      bindOddsApiEvents();
       showToast(`${side === 1 ? lp.p1.name : lp.p2.name} tahmini deftere eklendi!`);
     }
 
@@ -2152,6 +2151,7 @@
       populatePlayerSelects();
       syncSPWDefaults();
       bindEvents();
+      bindOddsApiEvents();
       computeAndRender(true);
       resetLiveMatch();
       renderPlayersTable();

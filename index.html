@@ -100,7 +100,7 @@
           </button>
           <button type="button" data-tab="players" class="tab-btn rounded-lg border border-transparent px-3 py-1.5 text-xs font-semibold text-slate-300 transition hover:bg-slate-800 sm:text-sm">Elo Radarı</button>
           <button type="button" data-tab="oddsapi" class="tab-btn rounded-lg border border-transparent px-3 py-1.5 text-xs font-semibold text-slate-300 transition hover:bg-slate-800 sm:text-sm">
-            <span class="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-emerald-400"></span>Odds API
+            <span class="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-emerald-400"></span>API &amp; Veri
           </button>
           <button type="button" data-tab="tracker" class="tab-btn rounded-lg border border-transparent px-3 py-1.5 text-xs font-semibold text-slate-300 transition hover:bg-slate-800 sm:text-sm">
             Tahmin Defteri <span id="tracker-count-badge" class="ml-1 rounded-full bg-slate-800 px-1.5 py-0.5 text-[10px] text-emerald-300">0</span>
@@ -123,6 +123,7 @@
               <div class="inline-flex rounded-lg border border-court-border bg-court-dark p-0.5">
                 <button type="button" data-tour="ATP" class="tour-btn rounded-md bg-emerald-500/20 px-3 py-1.5 text-xs font-bold text-emerald-300 transition">ATP</button>
                 <button type="button" data-tour="WTA" class="tour-btn rounded-md px-3 py-1.5 text-xs font-bold text-slate-400 transition hover:text-white">WTA</button>
+                <button type="button" data-tour="CH" class="tour-btn rounded-md px-3 py-1.5 text-xs font-bold text-slate-400 transition hover:text-white">Challenger</button>
               </div>
             </div>
             <div>
@@ -478,6 +479,7 @@
               <button type="button" data-rtour="ALL" class="rtour-btn rounded-md bg-emerald-500/20 px-2.5 py-1 text-xs font-bold text-emerald-300">Tümü</button>
               <button type="button" data-rtour="ATP" class="rtour-btn rounded-md px-2.5 py-1 text-xs font-bold text-slate-400">ATP</button>
               <button type="button" data-rtour="WTA" class="rtour-btn rounded-md px-2.5 py-1 text-xs font-bold text-slate-400">WTA</button>
+              <button type="button" data-rtour="CH" class="rtour-btn rounded-md px-2.5 py-1 text-xs font-bold text-slate-400">Challenger</button>
             </div>
             <input id="player-search" type="text" placeholder="Oyuncu ara..." class="w-44 rounded-lg border border-court-border bg-court-dark px-3 py-1.5 text-xs text-white outline-none focus:border-emerald-400" />
           </div>
@@ -574,7 +576,7 @@
               <h2 class="text-base font-bold text-white">The Odds API v4 — Canlı Tenis Oranları</h2>
               <span id="oddsapi-status-pill" class="rounded-full border border-slate-600 bg-slate-800 px-2.5 py-0.5 text-[10px] font-bold text-slate-300">Bağlı Değil</span>
             </div>
-            <p class="mt-0.5 text-xs text-slate-400">API anahtarınız yalnızca kendi tarayıcınızda saklanır (localStorage). Doğrudan <code class="rounded bg-court-dark px-1 py-0.5 text-[11px] text-emerald-300">api.the-odds-api.com</code> adresine bağlanır.</p>
+            <p class="mt-0.5 text-xs text-slate-400">API anahtarınız yalnızca kendi tarayıcınızda saklanır (localStorage). Doğrudan <code class="rounded bg-court-dark px-1 py-0.5 text-[11px] text-emerald-300">api.the-odds-api.com</code> adresine bağlanır. <span class="text-amber-300">Not:</span> The Odds API ağırlıklı olarak Grand Slam, ATP/WTA 1000 ve 500 turnuvalarını döndürür; Challenger maçları için <strong>API-Tennis</strong> veya CSV/JSON içe aktarma kullanabilirsiniz.</p>
           </div>
           <div id="oddsapi-quota-box" class="hidden rounded-xl border border-court-border bg-court-dark px-3 py-2 text-right tabular-nums">
             <div class="text-[10px] uppercase tracking-wider text-slate-400">Kalan İstek</div>
@@ -653,6 +655,63 @@
           </div>
         </div>
       </div>
+
+      <!-- API-Tennis: Live Rankings & Stats -->
+      <div class="glass-card rounded-2xl p-4 sm:p-5">
+        <div class="mb-4 flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <div class="flex items-center gap-2">
+              <h2 class="text-base font-bold text-white">API-Tennis — Güncel Sıralama &amp; Maç İstatistikleri</h2>
+              <span id="apitennis-status-pill" class="rounded-full border border-slate-600 bg-slate-800 px-2.5 py-0.5 text-[10px] font-bold text-slate-300">Bağlı Değil</span>
+            </div>
+            <p class="mt-0.5 text-xs text-slate-400">Güncel ATP/WTA sıralaması ve günün maçlarını <code class="rounded bg-court-dark px-1 py-0.5 text-[11px] text-sky-300">api.api-tennis.com</code> üzerinden çeker; anahtarınız yalnızca tarayıcınızda saklanır.</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 gap-3 md:grid-cols-12 md:items-end">
+          <div class="md:col-span-5">
+            <label for="apitennis-key" class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-slate-400">API-Tennis Key</label>
+            <div class="flex gap-2">
+              <input id="apitennis-key" type="password" placeholder="API-Tennis anahtarınızı yapıştırın..." class="w-full rounded-xl border border-court-border bg-court-dark px-3 py-2 text-xs font-medium text-white outline-none focus:border-sky-400" />
+              <button type="button" id="apitennis-toggle-key" class="rounded-xl border border-court-border bg-court-dark px-2.5 py-2 text-xs text-slate-400 hover:text-white" title="Göster/Gizle">👁</button>
+            </div>
+          </div>
+          <div class="md:col-span-2">
+            <label for="apitennis-tour" class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-slate-400">Tur</label>
+            <select id="apitennis-tour" class="w-full rounded-xl border border-court-border bg-court-dark px-3 py-2 text-xs font-semibold text-white outline-none focus:border-sky-400">
+              <option value="ATP">ATP</option>
+              <option value="WTA">WTA</option>
+            </select>
+          </div>
+          <div class="md:col-span-5 flex flex-wrap gap-2">
+            <button type="button" id="apitennis-btn-standings" class="flex-1 rounded-xl border border-sky-500/40 bg-sky-500/15 px-3 py-2 text-xs font-bold text-sky-300 transition hover:bg-sky-500/25">Sıralamayı Güncelle</button>
+            <button type="button" id="apitennis-btn-clear" class="rounded-xl border border-red-500/35 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-300 transition hover:bg-red-500/20">Anahtarı Sil</button>
+          </div>
+        </div>
+        <div id="apitennis-error" class="mt-3 hidden rounded-xl border border-red-500/40 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-200"></div>
+        <div id="apitennis-preview" class="mt-3 hidden rounded-xl border border-court-border bg-court-dark p-3 text-xs text-slate-300"></div>
+      </div>
+
+      <!-- Local CSV / JSON Player Data Import -->
+      <div class="glass-card rounded-2xl p-4 sm:p-5">
+        <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-white">Oyuncu Verisi İçe Aktar (CSV / JSON)</h2>
+            <p class="text-xs text-slate-400">Tennis Abstract veya kendi tablonuzdan güncel Elo, yüzey Elo, sıra ve sezon formunu doğrudan uygulamaya yükleyin (tarayıcıda saklanır).</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" id="btn-dl-sample-csv" class="rounded-lg border border-court-border bg-court-dark px-3 py-1.5 text-[11px] font-semibold text-slate-300 hover:border-emerald-500/50 hover:text-white">Örnek CSV İndir</button>
+            <button type="button" id="btn-reset-db" class="rounded-lg border border-amber-500/35 bg-amber-500/10 px-3 py-1.5 text-[11px] font-semibold text-amber-300 hover:bg-amber-500/20">Varsayılan DB</button>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-3">
+          <label class="cursor-pointer rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-4 py-2 text-xs font-bold text-emerald-300 transition hover:bg-emerald-500/25">
+            <span>CSV / JSON Dosyası Seç</span>
+            <input id="player-import-file" type="file" accept=".csv,.json,text/csv,application/json" class="hidden" />
+          </label>
+          <span id="import-status-text" class="text-xs text-slate-400">Desteklenen alanlar: <code class="text-slate-300">tour, name, rank, elo, hElo, cElo, gElo, yElo, peak, age, rec</code></span>
+        </div>
+      </div>
     </section>
 
     <footer class="mt-8 border-t border-court-border pt-4 text-center text-[11px] text-slate-500">
@@ -709,8 +768,40 @@
       { id: 'wta-bencic', tour: 'WTA', name: 'Belinda Bencic', age: 29.6, rank: 20, elo: 1949.5, hElo: 1903.6, cElo: 1829.4, gElo: 1784.2, peak: 2100.0, yElo: 1872.4, rec: '29-15' },
       { id: 'wta-anisimova', tour: 'WTA', name: 'Amanda Anisimova', age: 24.9, rank: 23, elo: 1949.4, hElo: 1909.4, cElo: 1769.3, gElo: 1788.0, peak: 2086.9, yElo: 1953.5, rec: '22-12' },
       { id: 'wta-cirstea', tour: 'WTA', name: 'Sorana Cirstea', age: 36.5, rank: 16, elo: 1921.4, hElo: 1875.5, cElo: 1838.2, gElo: 1685.4, peak: 1972.4, yElo: 1883.8, rec: '42-18' },
-      { id: 'wta-kalinskaya', tour: 'WTA', name: 'Anna Kalinskaya', age: 27.8, rank: 26, elo: 1914.0, hElo: 1868.2, cElo: 1808.0, gElo: 1737.4, peak: 1948.6, yElo: 1906.5, rec: '27-19' }
+      { id: 'wta-kalinskaya', tour: 'WTA', name: 'Anna Kalinskaya', age: 27.8, rank: 26, elo: 1914.0, hElo: 1868.2, cElo: 1808.0, gElo: 1737.4, peak: 1948.6, yElo: 1906.5, rec: '27-19' },
+      // ATP Challenger / Tour Fringe (Tennis Abstract Dec 14, 2026)
+      { id: 'ch-merida', tour: 'CH', name: 'Daniel Merida Aguilar', age: 22.1, rank: 43, elo: 1858.3, hElo: 1797.0, cElo: 1796.8, gElo: 1625.5, peak: 1893.0, yElo: 1873.3, rec: '46-23' },
+      { id: 'ch-blockx', tour: 'CH', name: 'Alexander Blockx', age: 21.4, rank: 28, elo: 1856.6, hElo: 1767.4, cElo: 1832.6, gElo: 1664.5, peak: 1912.2, yElo: 1854.4, rec: '37-19' },
+      { id: 'ch-fonseca', tour: 'CH', name: 'Joao Fonseca', age: 20.0, rank: 46, elo: 1846.5, hElo: 1833.4, cElo: 1765.2, gElo: 1672.0, peak: 1992.5, yElo: 1939.3, rec: '20-13' },
+      { id: 'ch-gea', tour: 'CH', name: 'Arthur Gea', age: 21.8, rank: 48, elo: 1843.7, hElo: 1830.9, cElo: 1644.6, gElo: 1657.2, peak: 1878.4, yElo: 1884.8, rec: '47-19' },
+      { id: 'ch-dietrich', tour: 'CH', name: 'Dylan Dietrich', age: 22.1, rank: 153, elo: 1825.6, hElo: 1794.7, cElo: 1652.0, gElo: 1612.8, peak: 1825.6, yElo: 1851.3, rec: '25-7' },
+      { id: 'ch-vanassche', tour: 'CH', name: 'Luca Van Assche', age: 22.4, rank: 33, elo: 1814.0, hElo: 1772.6, cElo: 1746.8, gElo: 1603.4, peak: 1820.8, yElo: 1865.4, rec: '47-26' },
+      { id: 'ch-safiullin', tour: 'CH', name: 'Roman Safiullin', age: 29.1, rank: 74, elo: 1811.4, hElo: 1750.3, cElo: 1786.1, gElo: 1724.6, peak: 1911.3, yElo: 1835.5, rec: '39-18' },
+      { id: 'ch-cazaux', tour: 'CH', name: 'Arthur Cazaux', age: 24.2, rank: 460, elo: 1811.2, hElo: 1758.1, cElo: 1711.9, gElo: 1667.8, peak: 1811.9, yElo: 1749.3, rec: '8-2' },
+      { id: 'ch-droguet', tour: 'CH', name: 'Titouan Droguet', age: 25.3, rank: 80, elo: 1784.5, hElo: 1730.2, cElo: 1734.8, gElo: 1649.2, peak: 1832.9, yElo: 1797.4, rec: '50-23' },
+      { id: 'ch-tirante', tour: 'CH', name: 'Thiago Agustin Tirante', age: 25.5, rank: 47, elo: 1784.2, hElo: 1713.5, cElo: 1746.3, gElo: 1573.2, peak: 1828.5, yElo: 1811.7, rec: '37-26' },
+      { id: 'ch-fery', tour: 'CH', name: 'Arthur Fery', age: 24.3, rank: 34, elo: 1782.2, hElo: 1716.4, cElo: 1602.7, gElo: 1706.8, peak: 1847.3, yElo: 1785.9, rec: '32-21' },
+      { id: 'ch-jmcerundolo', tour: 'CH', name: 'Juan Manuel Cerundolo', age: 24.9, rank: 54, elo: 1780.8, hElo: 1704.7, cElo: 1759.3, gElo: 1559.6, peak: 1822.7, yElo: 1785.1, rec: '39-28' },
+      { id: 'ch-kwon', tour: 'CH', name: 'Soon Woo Kwon', age: 28.9, rank: 140, elo: 1778.6, hElo: 1734.3, cElo: 1642.4, gElo: 1658.9, peak: 1830.7, yElo: 1819.9, rec: '34-9' },
+      { id: 'ch-hijikata', tour: 'CH', name: 'Rinky Hijikata', age: 25.6, rank: 64, elo: 1773.0, hElo: 1723.0, cElo: 1589.4, gElo: 1673.7, peak: 1784.1, yElo: 1808.9, rec: '40-33' },
+      { id: 'ch-bellucci', tour: 'CH', name: 'Mattia Bellucci', age: 25.4, rank: 61, elo: 1764.7, hElo: 1723.9, cElo: 1631.7, gElo: 1678.7, peak: 1814.3, yElo: 1784.2, rec: '42-31' },
+      { id: 'ch-prizmic', tour: 'CH', name: 'Dino Prizmic', age: 21.2, rank: 88, elo: 1749.6, hElo: 1669.4, cElo: 1751.5, gElo: 1573.4, peak: 1886.0, yElo: 1720.2, rec: '39-22' },
+      { id: 'ch-basavareddy', tour: 'CH', name: 'Nishesh Basavareddy', age: 21.5, rank: 109, elo: 1731.9, hElo: 1690.9, cElo: 1639.5, gElo: 1549.3, peak: 1856.6, yElo: 1744.6, rec: '37-19' },
+      { id: 'ch-virtanen', tour: 'CH', name: 'Otto Virtanen', age: 25.4, rank: 97, elo: 1721.9, hElo: 1689.4, cElo: 1569.3, gElo: 1703.8, peak: 1768.8, yElo: 1752.5, rec: '44-28' },
+      { id: 'ch-chidekh', tour: 'CH', name: 'Clement Chidekh', age: 25.4, rank: 114, elo: 1717.8, hElo: 1699.3, cElo: 1468.1, gElo: 1593.1, peak: 1731.3, yElo: 1752.0, rec: '53-25' },
+      { id: 'ch-diazacosta', tour: 'CH', name: 'Facundo Diaz Acosta', age: 25.8, rank: 69, elo: 1716.0, hElo: 1548.1, cElo: 1717.1, gElo: 1482.6, peak: 1791.9, yElo: 1735.4, rec: '53-22' }
     ];
+    const DEFAULT_PLAYERS = PLAYERS.map(p => ({ ...p }));
+    try {
+      const customDb = localStorage.getItem('acequant_players_custom_v1');
+      if (customDb) {
+        const parsed = JSON.parse(customDb);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          PLAYERS.length = 0;
+          parsed.forEach(p => PLAYERS.push(p));
+        }
+      }
+    } catch (e) {}
 
     // ==================== STATE ====================
     const state = {
@@ -994,7 +1085,9 @@
     function deriveBaselineSPW(p1, p2, surface, tour) {
       const base = tour === 'WTA'
         ? (surface === 'grass' ? 58.5 : surface === 'clay' ? 55.5 : 57.5)
-        : (surface === 'grass' ? 66.5 : surface === 'clay' ? 62.5 : 64.5);
+        : tour === 'CH'
+          ? (surface === 'grass' ? 64.0 : surface === 'clay' ? 60.0 : 62.0)
+          : (surface === 'grass' ? 66.5 : surface === 'clay' ? 62.5 : 64.5);
       const diff = (getSurfaceElo(p1, surface) - getSurfaceElo(p2, surface));
       // Approx 100 Elo ~ +2.2% serve edge distributed symmetrically
       const edge = clamp((diff / 100) * 1.15, -6, 6);
@@ -1468,7 +1561,7 @@
       const body = document.getElementById('players-table-body');
       body.innerHTML = list.map(p => `
         <tr class="hover:bg-slate-800/40">
-          <td class="py-2.5"><span class="rounded px-1.5 py-0.5 text-[10px] font-bold ${p.tour === 'ATP' ? 'bg-sky-500/15 text-sky-300' : 'bg-pink-500/15 text-pink-300'}">${p.tour}</span></td>
+          <td class="py-2.5"><span class="rounded px-1.5 py-0.5 text-[10px] font-bold ${p.tour === 'ATP' ? 'bg-sky-500/15 text-sky-300' : p.tour === 'CH' ? 'bg-amber-500/15 text-amber-300' : 'bg-pink-500/15 text-pink-300'}">${p.tour}</span></td>
           <td class="py-2.5 font-semibold text-white">${p.name} <span class="text-[10px] text-slate-500">${p.age}y • ${p.rec}</span></td>
           <td class="py-2.5 text-slate-300">#${p.rank}</td>
           <td class="py-2.5 font-bold text-white">${p.elo.toFixed(1)}</td>
@@ -1680,11 +1773,16 @@
           state.p2Id = 'atp-alcaraz';
           state.odds1 = 1.62;
           state.odds2 = 2.35;
-        } else {
+        } else if (state.tour === 'WTA') {
           state.p1Id = 'wta-rybakina';
           state.p2Id = 'wta-sabalenka';
           state.odds1 = 1.85;
           state.odds2 = 1.98;
+        } else {
+          state.p1Id = 'ch-merida';
+          state.p2Id = 'ch-fonseca';
+          state.odds1 = 1.88;
+          state.odds2 = 1.95;
         }
         document.getElementById('select-p1').value = state.p1Id;
         document.getElementById('select-p2').value = state.p2Id;
@@ -2017,7 +2115,7 @@
       }
       empty.classList.add('hidden');
 
-      const tourHint = sportKey.includes('_wta_') ? 'WTA' : (sportKey.includes('_atp_') ? 'ATP' : null);
+      const tourHint = sportKey.includes('challenger') ? null : (sportKey.includes('_wta_') ? 'WTA' : (sportKey.includes('_atp_') ? 'ATP' : null));
       const surfaceGuess = sportKey.includes('french') || sportKey.includes('monte_carlo') || sportKey.includes('madrid') || sportKey.includes('italian') || sportKey.includes('barcelona') || sportKey.includes('hamburg') || sportKey.includes('munich') || sportKey.includes('stuttgart') || sportKey.includes('strasbourg') || sportKey.includes('charleston')
         ? 'clay'
         : (sportKey.includes('wimbledon') || sportKey.includes('halle') || sportKey.includes('queens') || sportKey.includes('bad_homburg') || sportKey.includes('german'))
@@ -2146,12 +2244,195 @@
       });
     }
 
+    // ==================== API-TENNIS & DATA IMPORT ====================
+    function setApiTennisStatus(text, type = 'neutral') {
+      const pill = document.getElementById('apitennis-status-pill');
+      pill.textContent = text;
+      if (type === 'ok') pill.className = 'rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-bold text-emerald-300';
+      else if (type === 'err') pill.className = 'rounded-full border border-red-500/40 bg-red-500/15 px-2.5 py-0.5 text-[10px] font-bold text-red-300';
+      else if (type === 'loading') pill.className = 'rounded-full border border-sky-500/40 bg-sky-500/15 px-2.5 py-0.5 text-[10px] font-bold text-sky-300';
+      else pill.className = 'rounded-full border border-slate-600 bg-slate-800 px-2.5 py-0.5 text-[10px] font-bold text-slate-300';
+    }
+
+    function showApiTennisError(msg) {
+      const el = document.getElementById('apitennis-error');
+      if (!msg) { el.classList.add('hidden'); el.textContent = ''; return; }
+      el.textContent = msg;
+      el.classList.remove('hidden');
+    }
+
+    function savePlayersToStorage() {
+      try { localStorage.setItem('acequant_players_custom_v1', JSON.stringify(PLAYERS)); } catch (e) {}
+    }
+
+    async function fetchApiTennisStandings() {
+      const key = document.getElementById('apitennis-key').value.trim();
+      const tour = document.getElementById('apitennis-tour').value;
+      if (!key) { showApiTennisError('Lütfen geçerli bir API-Tennis anahtarı girin.'); return; }
+      try { localStorage.setItem('acequant_apitennis_key', key); } catch (e) {}
+      showApiTennisError('');
+      setApiTennisStatus('Çekiliyor...', 'loading');
+      try {
+        const url = `https://api.api-tennis.com/tennis/?method=get_standings&event_type=${encodeURIComponent(tour)}&APIkey=${encodeURIComponent(key)}`;
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        if (data.success !== 1 || !Array.isArray(data.result)) {
+          throw new Error(data.error || 'Beklenmeyen API yanıtı');
+        }
+        let updated = 0;
+        const preview = data.result.slice(0, 10).map(row => {
+          const pName = row.player || row.player_name || '';
+          const place = Number(row.place);
+          const pts = row.points || '';
+          const matched = matchPlayerFromDb(pName, tour);
+          if (matched && Number.isFinite(place) && place > 0) {
+            matched.rank = place;
+            updated++;
+          }
+          return `#${place || '-'} ${pName}${pts ? ' (' + pts + ' p)' : ''}`;
+        });
+        savePlayersToStorage();
+        populatePlayerSelects();
+        renderPlayersTable();
+        computeAndRender(false);
+        const box = document.getElementById('apitennis-preview');
+        box.innerHTML = `<div class="mb-1 font-bold text-emerald-300">${tour} Top 10 Güncellendi (${updated} oyuncu Elo tablosuyla eşleşti):</div><div class="leading-relaxed text-slate-300">${preview.join(' • ')}</div>`;
+        box.classList.remove('hidden');
+        setApiTennisStatus(`Güncel (${data.result.length} Kayıt)`, 'ok');
+        showToast(`${tour} sıralaması güncellendi (${updated} eşleşme)!`);
+      } catch (err) {
+        setApiTennisStatus('Hata', 'err');
+        showApiTennisError(`API-Tennis bağlantı hatası: ${err.message}`);
+      }
+    }
+
+    function parseCsvLine(line) {
+      return line.split(',').map(s => s.trim().replace(/^"|"$/g, ''));
+    }
+
+    function applyImportedPlayers(rows) {
+      let added = 0, updated = 0;
+      rows.forEach(r => {
+        const name = (r.name || '').trim();
+        const rawTour = (r.tour || 'ATP').toUpperCase(); const tour = rawTour === 'WTA' ? 'WTA' : (rawTour === 'CH' || rawTour === 'CHALLENGER') ? 'CH' : 'ATP';
+        if (!name) return;
+        const elo = Number(r.elo);
+        if (!Number.isFinite(elo) || elo <= 0) return;
+        const existing = matchPlayerFromDb(name, tour);
+        const obj = {
+          id: existing ? existing.id : `${tour.toLowerCase()}-${normalizeName(name).replace(/\s+/g, '-')}`,
+          tour,
+          name,
+          age: Number(r.age) || (existing ? existing.age : 25),
+          rank: Number(r.rank) || (existing ? existing.rank : 99),
+          elo,
+          hElo: Number(r.hElo) || elo,
+          cElo: Number(r.cElo) || elo,
+          gElo: Number(r.gElo) || elo,
+          yElo: Number(r.yElo) || elo,
+          peak: Number(r.peak) || elo,
+          rec: (r.rec || (existing ? existing.rec : '0-0')).toString()
+        };
+        if (existing) { Object.assign(existing, obj); updated++; }
+        else { PLAYERS.push(obj); added++; }
+      });
+      if (added + updated === 0) {
+        showToast('Geçerli oyuncu satırı bulunamadı.', true);
+        return;
+      }
+      savePlayersToStorage();
+      populatePlayerSelects();
+      renderPlayersTable();
+      computeAndRender(true);
+      document.getElementById('import-status-text').textContent = `İçe aktarıldı: ${updated} güncellendi, ${added} yeni oyuncu eklendi (toplam ${PLAYERS.length}).`;
+      showToast(`${updated} güncellendi, ${added} yeni oyuncu eklendi!`);
+    }
+
+    function bindDataToolsEvents() {
+      const kInput = document.getElementById('apitennis-key');
+      try {
+        const savedKey = localStorage.getItem('acequant_apitennis_key');
+        if (savedKey) { kInput.value = savedKey; setApiTennisStatus('Anahtar Kayıtlı', 'neutral'); }
+      } catch (e) {}
+
+      document.getElementById('apitennis-toggle-key').addEventListener('click', () => {
+        kInput.type = kInput.type === 'password' ? 'text' : 'password';
+      });
+      document.getElementById('apitennis-btn-standings').addEventListener('click', fetchApiTennisStandings);
+      document.getElementById('apitennis-btn-clear').addEventListener('click', () => {
+        kInput.value = '';
+        try { localStorage.removeItem('acequant_apitennis_key'); } catch (e) {}
+        document.getElementById('apitennis-preview').classList.add('hidden');
+        showApiTennisError('');
+        setApiTennisStatus('Bağlı Değil', 'neutral');
+        showToast('API-Tennis anahtarı silindi.');
+      });
+
+      document.getElementById('btn-dl-sample-csv').addEventListener('click', () => {
+        const sample = [
+          'tour,name,rank,elo,hElo,cElo,gElo,yElo,peak,age,rec',
+          'ATP,Jannik Sinner,2,2296.2,2233.7,2186.4,2100.1,2321.4,2339.2,24.8,44-3',
+          'WTA,Elena Rybakina,1,2159.6,2143.5,2020.2,1902.5,2169.4,2199.5,27.3,54-14'
+        ].join('\n');
+        const blob = new Blob(['\uFEFF' + sample], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = 'acequant_ornek_oyuncular.csv'; a.click();
+        URL.revokeObjectURL(url);
+      });
+
+      document.getElementById('btn-reset-db').addEventListener('click', () => {
+        PLAYERS.length = 0;
+        DEFAULT_PLAYERS.forEach(p => PLAYERS.push({ ...p }));
+        try { localStorage.removeItem('acequant_players_custom_v1'); } catch (e) {}
+        populatePlayerSelects();
+        syncSPWDefaults();
+        renderPlayersTable();
+        computeAndRender(true);
+        document.getElementById('import-status-text').textContent = 'Varsayılan 14 Aralık 2026 Tennis Abstract verisi geri yüklendi.';
+        showToast('Varsayılan veritabanı geri yüklendi.');
+      });
+
+      document.getElementById('player-import-file').addEventListener('change', e => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const text = String(reader.result || '').replace(/^\uFEFF/, '').trim();
+          try {
+            if (file.name.toLowerCase().endsWith('.json')) {
+              const parsed = JSON.parse(text);
+              if (!Array.isArray(parsed)) throw new Error('JSON bir dizi (array) olmalı.');
+              applyImportedPlayers(parsed);
+            } else {
+              const lines = text.split(/\r?\n/).filter(Boolean);
+              if (lines.length < 2) throw new Error('CSV en az başlık ve 1 veri satırı içermeli.');
+              const headers = parseCsvLine(lines[0]);
+              const rows = lines.slice(1).map(l => {
+                const cols = parseCsvLine(l);
+                const obj = {};
+                headers.forEach((h, i) => { obj[h] = cols[i]; });
+                return obj;
+              });
+              applyImportedPlayers(rows);
+            }
+          } catch (err) {
+            showToast(`Dosya okunamadı: ${err.message}`, true);
+          }
+          e.target.value = '';
+        };
+        reader.readAsText(file, 'utf-8');
+      });
+    }
+
     // ==================== INIT ====================
     window.addEventListener('DOMContentLoaded', () => {
       populatePlayerSelects();
       syncSPWDefaults();
       bindEvents();
       bindOddsApiEvents();
+      bindDataToolsEvents();
       computeAndRender(true);
       resetLiveMatch();
       renderPlayersTable();
